@@ -394,6 +394,7 @@ class Browser:
     def __init__(self, language: str) -> None:
         self.lock = threading.Lock()
         self.login_procs: list[subprocess.Popen] = []
+        self._login_owns_lock = False
         self.login_started = 0.0
         self.ua = user_agent()
         self.lang = "de-DE" if language == "de" else "en-US"
@@ -411,49 +412,82 @@ class Browser:
     def login_active(self) -> bool:
         return bool(self.login_procs) and self.login_procs[-1].poll() is None
 
+    def cleanup_closed_login(self) -> bool:
+        """Reap orphaned login helpers after Chromium exits outside the panel."""
+        if not self.login_procs or self.login_active():
+            return False
+        self.stop_login()
+        return True
+
     def start_login(self, url: str = YTM_URL) -> None:
         if self.login_active():
             return
+        self.cleanup_closed_login()
         if not self.lock.acquire(timeout=120):
             raise BrowserError("Browser busy")
+        self._login_owns_lock = True
+        started: list[subprocess.Popen] = []
+        chrome: subprocess.Popen | None = None
         try:
             _remove_stale_locks()
             env = dict(os.environ, DISPLAY=LOGIN_DISPLAY)
             xvfb = subprocess.Popen(["Xvfb", LOGIN_DISPLAY, "-screen", "0", "1280x900x24", "-nolisten", "tcp"],
                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            started.append(xvfb)
             time.sleep(1.5)
             vnc = subprocess.Popen(["x11vnc", "-display", LOGIN_DISPLAY, "-localhost", "-rfbport", str(VNC_PORT),
                                     "-forever", "-shared", "-nopw", "-quiet", "-noxdamage"],
                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env)
+            started.append(vnc)
             # deliberately WITHOUT remote debugging: a normal browser for the Google sign-in
             chrome = subprocess.Popen(
                 _as_chrome_user([chromium_bin(), *self.flags, f"--user-agent={self.ua}",
                                  "--window-position=0,0", "--window-size=1280,900", "--start-maximized", url]),
                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env)
-            self.login_procs = [xvfb, vnc, chrome]
+            started.append(chrome)
+            self.login_procs = started
             self.login_started = time.time()
             log.info("Sign-in mode started")
         except Exception:
-            self.lock.release()
+            try:
+                self._stop_login_processes(started, chrome)
+            finally:
+                self.login_procs = []
+                self._release_login_lock()
             raise
+
+    def _release_login_lock(self) -> None:
+        if self._login_owns_lock:
+            self._login_owns_lock = False
+            self.lock.release()
+
+    @staticmethod
+    def _stop_login_processes(procs: list[subprocess.Popen],
+                              chrome: subprocess.Popen | None) -> None:
+        for proc in reversed(procs):
+            if proc.poll() is None:
+                # Chromium: SIGINT instead of SIGTERM – only then are cookies reliably flushed (tested)
+                try:
+                    proc.send_signal(signal.SIGINT if proc is chrome else signal.SIGTERM)
+                    proc.wait(30)
+                except ProcessLookupError:
+                    # It exited between poll() and signalling.
+                    proc.poll()
+                except subprocess.TimeoutExpired:
+                    log.warning("Process did not terminate – killing it")
+                    proc.kill()
+                    proc.wait()
 
     def stop_login(self) -> None:
         if not self.login_procs:
             return
-        xvfb, vnc, chrome = self.login_procs
-        for proc in (chrome, vnc, xvfb):
-            if proc.poll() is None:
-                # Chromium: SIGINT instead of SIGTERM – only then are cookies reliably flushed (tested)
-                proc.send_signal(signal.SIGINT if proc is chrome else signal.SIGTERM)
-                try:
-                    proc.wait(30)
-                except subprocess.TimeoutExpired:
-                    log.warning("Process did not terminate – killing it")
-                    proc.kill()
-        self.login_procs = []
-        time.sleep(2)
-        if self.lock.locked():
-            self.lock.release()
+        chrome = self.login_procs[-1]
+        try:
+            self._stop_login_processes(self.login_procs, chrome)
+            time.sleep(2)
+        finally:
+            self.login_procs = []
+            self._release_login_lock()
         self.log_profile("after sign-in mode")
         log.info("Sign-in mode ended")
 
@@ -462,6 +496,7 @@ class Browser:
         request whether YouTube considers them signed in. The browser is not started."""
         if self.login_active():
             raise BrowserError("Sign-in mode active – check only after the sign-in is finished")
+        self.cleanup_closed_login()
         if not self.lock.acquire(timeout=120):
             raise BrowserError("Browser busy")
         try:
@@ -647,6 +682,7 @@ class Service:
         self.auto_finish = False
         self.login_baseline = "-"
         self.login_ok_since = 0.0
+        self.login_previous_status: tuple[str, str] | None = None
         self.ma_reachable: bool | None = None
         self.next_ma_poll = 0.0
         self.next_sensor_check = time.time() + 60
@@ -808,7 +844,10 @@ class Service:
         cmd = cmd.strip().lower()
         log.info("Command: %s", cmd)
         if cmd == "login":
+            if self.browser.login_active():
+                return
             try:
+                previous_status = (self.state["status"], self.state["message"])
                 relogin = self.state["status"] == "login_required" or self.state["browser_session"] == "signed out"
                 url = YTM_URL
                 user = (self.opt.get("yt_username") or "").strip()
@@ -820,11 +859,13 @@ class Service:
                 self.login_baseline = Browser.peek_signin()[1]
                 self.login_ok_since = 0.0
                 self.browser.start_login(url)
+                self.login_previous_status = previous_status
                 self.set_status("login_mode", self.t("login_mode"))
             except BrowserError as err:
                 self.set_status("error", self.t("login_failed_start", err=err))
         elif cmd == "login_done":
             self.auto_finish = False
+            self.login_previous_status = None
             self.browser.stop_login()
             self.state["next_attempt_ts"] = 0
             self.state["last_browser_ts"] = 0
@@ -873,6 +914,15 @@ class Service:
 
     def _tick(self, cmd: str | None, next_check: float) -> tuple[str | None, float]:
         """Background duties: MA restart detection and automatic sign-in completion."""
+        if self.browser.cleanup_closed_login():
+            # A closed window is not the user's explicit "Sign-in finished" action.
+            # Restore the pre-login status; never trigger a forced cookie update here.
+            self.auto_finish = False
+            self.login_ok_since = 0.0
+            previous_status, self.login_previous_status = self.login_previous_status, None
+            if cmd != "login_done" and previous_status and self.state["status"] == "login_mode":
+                self.set_status(*previous_status)
+            log.info("Sign-in window closed; login resources released")
         if time.time() >= self.next_ma_poll:
             self.next_ma_poll = time.time() + MA_POLL
             up = self.ma.reachable()
