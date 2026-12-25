@@ -17,13 +17,17 @@ This app keeps a **dedicated** browser session on your Home Assistant host that 
 A fully unattended re-login after Google has ended the session is **not** possible and not attempted (no stored password, no 2FA/CAPTCHA circumvention).
 
 ## Setup
-1. Install and start the **Music Assistant** and **YT Music PO Token Generator** apps.
-2. In Music Assistant: **Settings → Profile → Long-lived access tokens → Create** (as an **admin** user). The token of the Home Assistant integration is *not* sufficient.
-3. App configuration: `ma_token` = that token, `yt_username` = your Google e-mail address, `language`, optionally `notify_service` (e.g. `notify.mobile_app_my_phone`). Leave `dry_run: true` for the first run.
-4. Start the app, open **YTM Login**, press **Start sign-in**, accept the consent page, sign in until your avatar is shown, wait one minute, press **Sign-in finished**. The log shows `complete=True, YouTube check signed_in=True` if everything is fine.
-5. Set `dry_run: false` and restart. If no YouTube Music provider exists yet, press **Renew now** in the panel once (or set `auto_create_provider: true`).
+**Prerequisite:** the **Music Assistant** app (2.10 or newer, stable or beta) is installed and running.
 
-**Tip:** Do not use YouTube in the app browser afterwards and do not sign out there – that would rotate or end the session used by Music Assistant.
+Start this app and open **YTM Login** in the sidebar. A setup wizard guides you through the remaining steps:
+1. Music Assistant – detected automatically (a stopped app can be started with one click).
+2. **YT Music PO Token Generator** – installed and started with one click if missing.
+3. **Music Assistant token** – in Music Assistant as an **admin**: **Settings → Profile → Long-lived access tokens → Create**, paste it into the wizard (the token of the Home Assistant integration is *not* sufficient).
+4. **Google e-mail** of your Premium account.
+5. **Sign in** in the browser shown in the panel – the app detects the sign-in by itself.
+6. **Activate** – explicitly confirm the selected provider and account. The provider is checked/created or updated; test mode is switched off only if Music Assistant accepts the update.
+
+Existing active users retain their address, browser profile and configuration; they do not have to run the wizard. For manual setups including external Music Assistant servers, use the Configuration tab and choose **Manual setup** in YTM Login to restore the normal login and check controls while keeping test mode. Use **Show setup wizard** to return without losing saved setup progress. The wizard uses the Supervisor manager role for app detection, explicit start/install and storage of its own options. Nothing is installed or started without your confirmation. The values are stored in this Configuration tab. **Tip:** do not use YouTube in the app browser afterwards and do not sign out there.
 
 ## Entities
 `sensor.ytm_cookie_sync` – state `ok`, `login_required`, `refreshing`, `error`, `ma_error`, `no_provider`, `provider_disabled`, `dry_run`, `login_mode`; attributes with timestamps and a short cookie fingerprint (never cookie values).
@@ -60,13 +64,17 @@ Die App hält eine **eigene** Browsersitzung auf dem Home-Assistant-Rechner, die
 Eine vollständig unbeaufsichtigte Neuanmeldung ist **nicht** möglich und wird nicht versucht (kein gespeichertes Passwort, keine Umgehung von 2FA/CAPTCHA).
 
 ## Einrichtung
-1. Apps **Music Assistant** und **YT Music PO Token Generator** installieren und starten.
-2. In Music Assistant als **Admin**: **Einstellungen → Profil → Langzeit-Zugriffstoken → Erstellen**. Das Token der Home-Assistant-Integration reicht nicht.
-3. App-Konfiguration: `ma_token`, `yt_username` (Google-E-Mail), `language: de`, optional `notify_service`. Beim ersten Start `dry_run: true` lassen.
-4. App starten, **YTM Login** öffnen, **Anmeldung starten**, Einwilligung bestätigen, anmelden bis der Avatar erscheint, eine Minute warten, **Anmeldung abgeschlossen**. Im Protokoll sollte `complete=True, YouTube check signed_in=True` stehen.
-5. `dry_run: false` setzen und neu starten. Gibt es noch keinen YouTube-Music-Provider, im Panel einmal **Jetzt erneuern** drücken (oder `auto_create_provider: true`).
+**Voraussetzung:** Die App **Music Assistant** (ab 2.10, stabil oder Beta) ist installiert und läuft.
 
-**Hinweis:** Im App-Browser danach nicht YouTube nutzen und nicht abmelden.
+Diese App starten und in der Seitenleiste **YTM Login** öffnen. Ein Einrichtungsassistent führt durch die restlichen Schritte:
+1. Music Assistant – wird automatisch erkannt (gestoppte App per Klick starten).
+2. **YT Music PO Token Generator** – per Klick installieren und starten, falls er fehlt.
+3. **Music-Assistant-Token** – in Music Assistant als **Admin**: **Einstellungen → Profil → Langzeit-Zugriffstoken → Erstellen**, im Assistenten einfügen (das Token der Home-Assistant-Integration reicht nicht).
+4. **Google-E-Mail** des Premium-Kontos.
+5. Im Browser im Panel **anmelden** – die App erkennt die Anmeldung selbst.
+6. **Aktivieren** – Provider und Konto ausdrücklich bestätigen. Provider prüfen/anlegen bzw. aktualisieren; Testmodus erst nach Erfolg ausschalten.
+
+Bestehende aktive Installationen behalten Adresse, Browserprofil und Konfiguration und benötigen den Assistenten nicht. Für manuelle Einrichtungen (auch externe Music-Assistant-Server) Konfigurationsreiter verwenden und in YTM Login **Manuelle Einrichtung** wählen. Die bisherigen Anmelde- und Prüfknöpfe funktionieren im Testmodus. **Assistent anzeigen** kehrt ohne Verlust der gespeicherten Fortschritte zurück. Die Eingaben landen in diesem Konfigurationsreiter. **Hinweis:** Im App-Browser danach nicht YouTube nutzen und nicht abmelden.
 
 ## Sicherheit
-Kein Google-Passwort in der App. Speichert man das Passwort im Passwortmanager des App-Browsers, liegt es unter Linux ohne Schlüsselbund nur schwach verschlüsselt im Datenordner der App (und damit in HA-Sicherungen). Protokolle enthalten nie Cookie-Werte oder Tokens. Sicherungen verschlüsselt halten.
+Kein Google-Passwort in der App. Speichert man das Passwort im Passwortmanager des App-Browsers, liegt es unter Linux ohne Schlüsselbund nur schwach verschlüsselt im Datenordner der App (und damit in HA-Sicherungen). Protokolle enthalten nie Cookie-Werte oder Tokens. Sicherungen verschlüsselt halten. Die Supervisor-Rolle `manager` braucht der Einrichtungsassistent (Apps erkennen und auf Knopfdruck installieren).

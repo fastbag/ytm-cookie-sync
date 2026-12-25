@@ -1,5 +1,7 @@
 # YTM Cookie Sync
 
+**Version 0.4.1** · [Changelog](ytm_cookie_sync/CHANGELOG.md)
+
 <img src="ytm_cookie_sync/logo.png" alt="YTM Cookie Sync icon: music note and cookie surrounded by sync arrows" width="160" height="160">
 
 **Keep the YouTube Music provider of [Music Assistant](https://music-assistant.io) signed in – without copying browser cookies by hand.**
@@ -82,23 +84,20 @@ The app runs its **own Chromium browser on your Home Assistant host** – a dedi
 1. **Settings → Apps → App store → ⋮ → Repositories** and add:
    `https://github.com/fastbag/ytm-cookie-sync`
 2. Install **YTM Cookie Sync** (the first build takes a few minutes).
-3. Do **not** start it yet – configure it first.
+3. Start the app and open **YTM Login** in the sidebar.
 
 ## Setup step by step
-1. **Create a Music Assistant token.** In Music Assistant (as an **admin** user): **Settings → Profile → Long-lived access tokens → Create token**, name it e.g. `ytm_cookie_sync`, copy it. *(The token used by the Home Assistant integration is not sufficient – it has no permission to configure providers.)*
-2. **Configure the app** (tab *Configuration*):
-   - `ma_token`: the token from step 1
-   - `yt_username`: the e-mail address of your Google account
-   - `language`: `en` or `de`
-   - `notify_service` (optional): e.g. `notify.mobile_app_my_phone`
-   - keep `dry_run: true` for now
-3. **Start the app** and open the panel **YTM Login** in the sidebar.
-4. Press **Start sign-in**. Accept the YouTube consent page, click *Sign in*, sign in with your Premium account and confirm on your phone if asked. Wait until your avatar is shown at the top right.
-5. Wait **one minute**, then press **Sign-in finished**. The app log should show
-   `Cookie database: … complete=True, YouTube check signed_in=True`.
-6. Set `dry_run: false` and restart the app.
-7. **No YouTube Music provider yet?** Press **Renew now** once in the panel – the app creates it in Music Assistant (or set `auto_create_provider: true`). If a provider exists, the app takes it over.
-8. Check in Music Assistant that YouTube Music works. Done.
+The guided setup is for fresh installations; existing active users keep their current settings and browser session.
+
+1. Start the detected Music Assistant app if needed.
+2. Install/start the **YT Music PO Token Generator** only after you confirm the request.
+3. In Music Assistant as **admin**, create a long-lived access token via **Settings → Profile → Long-lived access tokens**. Enter it in the wizard and verify the displayed MA target. The integration token is insufficient.
+4. Save the e-mail address of your Premium account.
+5. Sign in in the browser panel, confirming on your phone if required. Sign-in itself does not activate the provider.
+6. Confirm **Activate** once you have signed into the intended account. Music Assistant validates the provider update; test mode is disabled only on success.
+7. Check that YouTube Music plays in Music Assistant.
+
+Alternatively configure the app manually in the Configuration tab (also for external Music Assistant servers). In YTM Login, choose **Manual setup** to use Start sign-in, Sign-in finished, Check now and Renew now without the wizard. Leave `dry_run: true` while validating; switching views never changes settings or activates the provider. **Show setup wizard** returns to the current checklist. The wizard needs the Supervisor **manager** role to manage only the selected app actions and its own configuration; no installation/start happens without confirmation.
 
 > 💡 Do **not** browse YouTube in the app browser afterwards and do **not** sign out there – that would rotate or end the session Music Assistant uses.
 
@@ -120,7 +119,7 @@ Phone notifications contain **no link** on purpose: the iOS companion app did no
 | `ma_url` | `http://d5369777-music-assistant:8095` | Internal Music Assistant address (works with the official MA app) |
 | `ma_token` | – | Long-lived token of a Music Assistant **admin** user |
 | `yt_username` | – | Google e-mail (pre-filled at sign-in, sent to MA as username) |
-| `language` | `en` | `en` / `de` for messages and panel |
+| `language` | `auto` | Home Assistant language, or explicitly `en` / `de` |
 | `notify_service` | – | Optional notify service for phone notifications |
 | `check_interval_minutes` | 30 | Provider status check (local, no Google requests) |
 | `deep_check_hours` | 12 | One YouTube page request to verify the cookies; `0` = off |
@@ -237,17 +236,20 @@ Home Assistant OS/Supervised (amd64 oder aarch64), die Apps **Music Assistant** 
 
 ## Installation
 1. **Einstellungen → Apps → App-Store → ⋮ → Repositorys** → `https://github.com/fastbag/ytm-cookie-sync` hinzufügen.
-2. **YTM Cookie Sync** installieren (erster Build dauert einige Minuten), noch nicht starten.
+2. **YTM Cookie Sync** installieren, starten und **YTM Login** in der Seitenleiste öffnen.
 
 ## Einrichtung Schritt für Schritt
-1. **Token in Music Assistant** (als **Admin**): **Einstellungen → Profil → Langzeit-Zugriffstoken → Erstellen**, Name z. B. `ytm_cookie_sync`, kopieren. *(Das Token der Home-Assistant-Integration reicht nicht.)*
-2. **Konfiguration der App:** `ma_token`, `yt_username` (Google-E-Mail), `language: de`, optional `notify_service` (z. B. `notify.mobile_app_mein_handy`), `dry_run: true` vorerst lassen.
-3. App starten, in der Seitenleiste **YTM Login** öffnen.
-4. **Anmeldung starten** → Einwilligung bestätigen → *Anmelden* → mit dem Premium-Konto anmelden, ggf. auf dem Handy bestätigen, bis oben rechts der Avatar erscheint.
-5. **Eine Minute warten**, dann **Anmeldung abgeschlossen**. Im Protokoll: `complete=True, YouTube check signed_in=True`.
-6. `dry_run: false` setzen, App neu starten.
-7. **Noch kein YouTube-Music-Provider?** Einmal **Jetzt erneuern** im Panel drücken (oder `auto_create_provider: true`). Ein vorhandener Provider wird übernommen.
-8. In Music Assistant prüfen, dass YouTube Music spielt. Fertig.
+Der neue Assistent ist für Neueinrichtungen gedacht; bestehende aktive Installationen behalten Einstellungen und Browser-Sitzung.
+
+1. Erkannte Music-Assistant-App bei Bedarf starten.
+2. Den offiziellen **YT Music PO Token Generator** nur nach deiner Bestätigung installieren/starten.
+3. In Music Assistant als **Admin** ein Langzeit-Zugriffstoken unter **Einstellungen → Profil → Langzeit-Zugriffstoken** erstellen und in den Assistenten einfügen. Angezeigtes MA-Ziel prüfen; das Token der HA-Integration reicht nicht.
+4. E-Mail-Adresse des Premium-Kontos speichern.
+5. Im Browser anmelden, ggf. auf dem Handy bestätigen. Allein dadurch wird der Provider nicht aktiviert.
+6. **Aktivieren** ausdrücklich bestätigen, wenn das richtige Konto angemeldet ist. Music Assistant prüft die Änderung; erst bei Erfolg wird der Testmodus ausgeschaltet.
+7. Wiedergabe in Music Assistant prüfen.
+
+Alternativ Einstellungen manuell im Konfigurationsreiter vornehmen (auch bei externem MA-Server). In YTM Login **Manuelle Einrichtung** wählen: Die bisherigen Knöpfe für Anmeldung und Prüfung bleiben verfügbar. Zum Prüfen `dry_run: true` lassen; der Ansichtswechsel ändert keine Einstellungen und aktiviert nichts. Mit **Assistent anzeigen** zur aktuellen Checkliste zurückkehren. Der Assistent benötigt die Supervisor-Rolle **manager** für gezielte App-Aktionen und eigene Optionen; keine Installation/kein Start ohne Bestätigung.
 
 > 💡 Im App-Browser danach **nicht** YouTube nutzen und **nicht** abmelden.
 

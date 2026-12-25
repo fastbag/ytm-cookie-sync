@@ -5,8 +5,11 @@ TEXTS: dict[str, dict[str, str]] = {
     "en": {
         "ok": "YouTube Music in Music Assistant is working",
         "ok_refreshed": "Cookies renewed and confirmed by Music Assistant",
-        "no_provider": "No YouTube Music provider is configured in Music Assistant "
-                       "(automatic creation is disabled: auto_create_provider)",
+        "no_provider": "No YouTube Music provider in Music Assistant yet – open the panel \"YTM Login\" "
+                       "and finish the setup",
+        "wizard_token": "The Music Assistant token is missing or not valid – open the panel \"YTM Login\"",
+        "wizard_provider": "Select an enabled, unambiguous provider in Configuration before activation.",
+        "wizard_save": "Provider updated, but live mode could not be saved; test mode remains enabled.",
         "provider_disabled": "The YouTube Music provider is disabled in Music Assistant – no action",
         "refreshing": "Renewal in progress ({reason})",
         "next_attempt": "{reason} – next renewal attempt in {wait} min",
@@ -33,8 +36,11 @@ TEXTS: dict[str, dict[str, str]] = {
     "de": {
         "ok": "YouTube Music in Music Assistant funktioniert",
         "ok_refreshed": "Cookies erneuert und von Music Assistant bestätigt",
-        "no_provider": "In Music Assistant ist kein YouTube-Music-Provider eingerichtet "
-                       "(automatisches Anlegen ist deaktiviert: auto_create_provider)",
+        "no_provider": "In Music Assistant ist noch kein YouTube-Music-Provider eingerichtet – "
+                       "Panel „YTM Login“ öffnen und die Einrichtung abschließen",
+        "wizard_token": "Das Music-Assistant-Token fehlt oder ist ungültig – Panel „YTM Login“ öffnen",
+        "wizard_provider": "Vor der Aktivierung einen eindeutigen, aktivierten Provider in der Konfiguration auswählen.",
+        "wizard_save": "Provider aktualisiert, aber der Live-Modus konnte nicht gespeichert werden; Testmodus bleibt aktiv.",
         "provider_disabled": "Der YouTube-Music-Provider ist in Music Assistant deaktiviert – keine Aktion",
         "refreshing": "Erneuerung läuft ({reason})",
         "next_attempt": "{reason} – nächster Erneuerungsversuch in {wait} min",

@@ -9,33 +9,99 @@
   header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 10px;background:#1c1c1c}
   button{background:#2a6df4;color:#fff;border:0;border-radius:6px;padding:7px 12px;font-size:14px;cursor:pointer}
   button.sec{background:#444}
+  button:disabled{opacity:.5;cursor:default}
   #st{flex:1 1 300px;min-width:200px}
   #st b{color:#fff}
   details{padding:4px 10px;background:#161616}
   pre{white-space:pre-wrap;margin:4px 0;font-size:12px}
   iframe{border:0;width:100%;height:calc(100vh - 56px);display:none;background:#000}
+  #wiz{display:none;max-width:760px;margin:16px auto;padding:0 12px}
+  #wiz h2{font-size:20px;margin:6px 0 4px;color:#fff}
+  #wiz .sub{color:#999;margin-bottom:14px}
+  #manual_hint{display:none;max-width:760px;margin:12px auto;padding:0 12px;color:#aaa}
+  .step{display:flex;gap:12px;padding:12px 14px;margin-bottom:8px;background:#1a1a1a;border:1px solid #2a2a2a;border-radius:10px}
+  .step.cur{border-color:#2a6df4}
+  .ic{flex:0 0 26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;background:#333;color:#aaa}
+  .ok .ic{background:#1d5e36;color:#7ee2a8}
+  .bad .ic{background:#5e1d1d;color:#f3a0a0}
+  .body{flex:1}
+  .body b{color:#fff}
+  .body p{margin:4px 0;color:#aaa}
+  .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+  input{flex:1 1 260px;background:#0d0d0d;color:#eee;border:1px solid #444;border-radius:6px;padding:7px 9px;font-size:14px}
+  .msg{color:#f3a0a0;margin-top:4px}
+  a{color:#6ea8ff}
 </style>
 </head>
 <body>
-<header>
+<div id="wiz">
+  <h2 id="w_title"></h2>
+  <div class="sub" id="w_sub"></div>
+  <div id="w_steps"></div>
+</div>
+<header id="hdr">
   <div id="st">…</div>
   <button id="b_login" onclick="act('login')"></button>
   <button id="b_done" class="sec" onclick="act('login_done')"></button>
   <button id="b_check" class="sec" onclick="act('check')"></button>
-  <button id="b_refresh" class="sec" onclick="if(confirm(L.confirm))act('refresh')"></button>
+  <button id="b_refresh" class="sec" onclick="confirmRefresh()"></button>
+  <button id="b_mode" class="sec" style="display:none" onclick="toggleManual()"></button>
 </header>
+<div id="manual_hint" role="status"></div>
 <details><summary id="s_details"></summary><pre id="det"></pre></details>
 <iframe id="vnc" title="browser"></iframe>
 <script>
 const I18N = {
   en: {login:'Start sign-in', done:'Sign-in finished', check:'Check now', refresh:'Renew now',
        details:'Details', browser:'Browser', provider:'Provider', test:'Test mode',
-       confirm:'Read the cookies from the browser now and send them to Music Assistant?',
-       err:'Status unavailable: '},
+       confirm:'Read the cookies from the browser now and send them to Music Assistant?', confirm_test:'Read and validate the browser session now, without sending cookies in test mode?', manual:'Manual setup', show_wizard:'Show setup wizard', manual_hint:'Manual setup: use the Configuration tab for the MA server, token and account, and these controls to sign in or validate. Switching views does not alter settings or switch off test mode.',
+       err:'Status unavailable: ',
+       w_title:'Set up YTM Cookie Sync', w_sub:'Work through the steps from top to bottom. Everything that can be automated happens with one click.',
+       s_ma:'Music Assistant app', s_ma_ok:'Installed and running ({slug}).',
+       s_ma_missing:'No matching Music Assistant app detected. For an external or manually configured server, use Manual setup. Otherwise install Music Assistant (Settings → Apps → App store, repository https://github.com/music-assistant/home-assistant-addon).',
+       s_ma_stopped:'Installed but not running.', start:'Start',
+       s_po:'YT Music PO Token Generator app', s_po_ok:'Installed and running.',
+       s_po_missing:'Needed by Music Assistant for YouTube Music playback.', install:'Install and start',
+       installing:'Installing … this can take a few minutes.',
+       s_token:'Music Assistant token (admin)', s_token_ok:'Token accepted. Music Assistant will validate provider activation.',
+       s_token_help:'In Music Assistant (as an admin): Settings → Profile → Long-lived access tokens → Create token, name it "ytm_cookie_sync", copy it and paste it here.',
+       open_ma:'Open Music Assistant', save:'Save',
+       tok_rejected:'Music Assistant rejected this token.', tok_no_admin:'This token has no admin rights – create it with an admin user.',
+       tok_unreachable:'Music Assistant is not reachable.', tok_token:'Please paste the complete token.',
+       s_email:'Google account (e-mail)', s_email_ok:'Saved.',
+       s_email_help:'The e-mail address of your YouTube Premium account. Only used to pre-fill the sign-in page and as user name in Music Assistant.',
+       email_bad:'Please enter a valid e-mail address.',
+       s_signin:'Sign in to YouTube Music', s_signin_ok:'Signed in.',
+       s_signin_help:'Open the browser below, sign in to the specified Premium account, and confirm on your phone. Sign-in is detected automatically or can be finished manually; activation is separate.',
+       s_active:'Activate', s_active_ok:'Done – Music Assistant uses the cookies, the app watches them from now on.',
+       s_active_help:'Only after your explicit confirmation: validates and updates or creates the provider in Music Assistant, then switches off test mode if successful.',
+       finish:'Finish setup', unknown:'Cannot check (missing permission?): ', busy:'Please wait …',
+       first:'Complete the steps above first.', confirmation:'Confirm this action first.', prerequisites:'Complete the preceding steps or check your configuration.', app_failed:'The requested app action failed.', save_failed:'Could not save your settings; existing values were kept.', already_active:'Use Configuration for your existing installation.', confirm_install_po:'Install and start the official YT Music PO Token Generator app?', confirm_start_ma:'Start the detected Music Assistant app?', confirm_finish:'Create or update the selected YouTube Music provider and activate live syncing? Confirm you signed into your intended Google account.', target:'Music Assistant target'},
   de: {login:'Anmeldung starten', done:'Anmeldung abgeschlossen', check:'Jetzt prüfen', refresh:'Jetzt erneuern',
        details:'Details', browser:'Browser', provider:'Provider', test:'Testmodus',
-       confirm:'Cookies jetzt aus dem Browser übernehmen und an Music Assistant übertragen?',
-       err:'Status nicht abrufbar: '}
+       confirm:'Cookies jetzt aus dem Browser übernehmen und an Music Assistant übertragen?', confirm_test:'Browsersitzung jetzt lesen und im Testmodus prüfen, ohne Cookies zu übertragen?', manual:'Manuelle Einrichtung', show_wizard:'Assistent anzeigen', manual_hint:'Manuelle Einrichtung: MA-Server, Token und Konto im Konfigurationsreiter einstellen, hier anmelden oder prüfen. Der Ansichtswechsel ändert keine Einstellungen und schaltet den Testmodus nicht aus.',
+       err:'Status nicht abrufbar: ',
+       w_title:'YTM Cookie Sync einrichten', w_sub:'Die Schritte von oben nach unten durchgehen. Alles, was sich automatisieren lässt, geht mit einem Klick.',
+       s_ma:'App „Music Assistant“', s_ma_ok:'Installiert und gestartet ({slug}).',
+       s_ma_missing:'Keine passende Music-Assistant-App erkannt. Bei externem oder manuell konfiguriertem Server „Manuelle Einrichtung“ wählen. Sonst Music Assistant installieren (Einstellungen → Apps → App-Store, Repository https://github.com/music-assistant/home-assistant-addon).',
+       s_ma_stopped:'Installiert, aber nicht gestartet.', start:'Starten',
+       s_po:'App „YT Music PO Token Generator“', s_po_ok:'Installiert und gestartet.',
+       s_po_missing:'Braucht Music Assistant, damit YouTube Music abspielt.', install:'Installieren und starten',
+       installing:'Wird installiert … das kann einige Minuten dauern.',
+       s_token:'Music-Assistant-Token (Admin)', s_token_ok:'Token akzeptiert. Music Assistant prüft die Provider-Aktivierung.',
+       s_token_help:'In Music Assistant (als Admin): Einstellungen → Profil → Langzeit-Zugriffstoken → Token erstellen, Name „ytm_cookie_sync“, kopieren und hier einfügen.',
+       open_ma:'Music Assistant öffnen', save:'Speichern',
+       tok_rejected:'Music Assistant lehnt dieses Token ab.', tok_no_admin:'Dieses Token hat keine Admin-Rechte – bitte mit einem Admin-Benutzer erstellen.',
+       tok_unreachable:'Music Assistant ist nicht erreichbar.', tok_token:'Bitte das vollständige Token einfügen.',
+       s_email:'Google-Konto (E-Mail)', s_email_ok:'Gespeichert.',
+       s_email_help:'E-Mail-Adresse deines YouTube-Premium-Kontos. Wird nur auf der Anmeldeseite vorausgefüllt und als Benutzername an Music Assistant übergeben.',
+       email_bad:'Bitte eine gültige E-Mail-Adresse eingeben.',
+       s_signin:'Bei YouTube Music anmelden', s_signin_ok:'Angemeldet.',
+       s_signin_help:'Browser unten öffnen, mit dem angegebenen Premium-Konto anmelden und auf dem Handy bestätigen. Die Anmeldung wird erkannt oder kann manuell abgeschlossen werden; Aktivierung erfolgt separat.',
+       s_active:'Aktivieren', s_active_ok:'Fertig – Music Assistant nutzt die Cookies, die App überwacht sie ab jetzt.',
+       s_active_help:'Nur nach deiner ausdrücklichen Bestätigung: Provider in Music Assistant prüfen und aktualisieren oder anlegen; erst bei Erfolg wird der Testmodus ausgeschaltet.',
+       finish:'Einrichtung abschließen', unknown:'Nicht prüfbar (fehlende Berechtigung?): ', busy:'Bitte warten …',
+       first:'Erst die Schritte darüber erledigen.', confirmation:'Bestätige die Aktion zuerst.', prerequisites:'Erst die vorherigen Schritte ausführen oder Konfiguration prüfen.', app_failed:'Die angeforderte App-Aktion ist fehlgeschlagen.', save_failed:'Einstellungen konnten nicht gespeichert werden; bisherige Werte bleiben erhalten.', already_active:'Bestehende Installation im Konfigurationsreiter bearbeiten.', confirm_install_po:'Offizielle App YT Music PO Token Generator installieren und starten?', confirm_start_ma:'Erkannte Music-Assistant-App starten?', confirm_finish:'Ausgewählten YouTube-Music-Provider anlegen/aktualisieren und aktive Synchronisierung einschalten? Bestätige, dass du dich mit dem beabsichtigten Google-Konto angemeldet hast.', target:'Music-Assistant-Ziel'}
 };
 let L = I18N[(navigator.language || 'en').slice(0, 2)] || I18N.en;
 function labels(){
@@ -44,24 +110,119 @@ function labels(){
   document.getElementById('b_check').textContent = L.check;
   document.getElementById('b_refresh').textContent = L.refresh;
   document.getElementById('s_details').textContent = L.details;
+  document.getElementById('w_title').textContent = L.w_title;
+  document.getElementById('w_sub').textContent = L.w_sub;
+  document.getElementById('manual_hint').textContent = L.manual_hint;
 }
 labels();
 // ingress base path (…/api/hassio_ingress/<token>/)
 const base = location.pathname.replace(/[^/]*$/, '');
 const vnc = document.getElementById('vnc');
-let shown = false, autoStarted = false;
+let shown = false, autoStarted = false, wizard = null, wizMsg = {}, typing = false;
+let manualMode = false, lastDryRun = true;
+const MSG_STEP = {save_token:'token', save_email:'email', install_po:'po', start_ma:'ma', login:'signin', finish:'active'};
 async function act(a){ await fetch(base + 'api/' + a, {method:'POST'}); setTimeout(load, 1500); }
+function confirmRefresh(){ if(confirm(lastDryRun ? L.confirm_test : L.confirm)) return act('refresh'); }
+function updatePanelView(){
+  const showWizard = Boolean(wizard) && !manualMode;
+  document.getElementById('wiz').style.display = showWizard ? 'block' : 'none';
+  for (const id of ['b_login','b_done','b_check','b_refresh']) document.getElementById(id).style.display = showWizard ? 'none' : '';
+  const mode = document.getElementById('b_mode');
+  mode.style.display = wizard ? '' : 'none';
+  mode.textContent = showWizard ? L.manual : L.show_wizard;
+  document.getElementById('manual_hint').style.display = wizard && manualMode ? 'block' : 'none';
+  if (showWizard && !typing) renderWizard(wizard);
+}
+function toggleManual(){
+  if (!wizard) return;
+  manualMode = !manualMode;
+  typing = false;
+  updatePanelView();
+}
+async function setup(a, body){
+  body = body || {};
+  if (['start_ma','install_po','finish'].includes(a)) {
+    if (!confirm(L['confirm_' + a])) return;
+    body.confirm = true;
+  }
+  if (!wizard || manualMode || !wizard.csrf) return;
+  try {
+    const response = await fetch(base + 'api/setup/' + a, {
+      method:'POST', headers:{'Content-Type':'application/json','X-YTM-Setup-Token':wizard.csrf},
+      body: JSON.stringify(body)
+    });
+    const r = response.ok ? await response.json() : {ok:false,message:'prerequisites'};
+    wizMsg[MSG_STEP[a] || a] = r.ok ? '' :
+      (L['tok_' + r.message] || L[r.message] || (r.message === 'email' ? L.email_bad : L.err));
+    if (r.ok && a === 'save_token') {
+      const field = document.getElementById('i_token');
+      if (field) field.value = '';
+    }
+    return r;
+  } catch(e) {
+    wizMsg[MSG_STEP[a] || a] = L.err;
+  } finally {
+    typing = false;
+    setTimeout(load, 800);
+  }
+}
 function esc(s){ return String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function fmt(s, o){ return s.replace(/\{(\w+)\}/g, (_, k) => esc(o[k])); }
+
+function renderWizard(w){
+  const s = w.steps, order = ['ma','po','token','email','signin','active'];
+  const cur = order.find(k => s[k] !== 'ok');
+  const blocked = k => order.indexOf(k) > order.indexOf(cur);
+  const st = (k, title, okText, inner) => {
+    const ok = s[k] === 'ok', bad = !ok && (s[k] === 'rejected' || s[k] === 'no_admin');
+    const msg = wizMsg[k] ? `<div class="msg">${esc(wizMsg[k])}</div>` : '';
+    return `<div class="step ${ok ? 'ok' : bad ? 'bad' : ''} ${k === cur ? 'cur' : ''}">
+      <div class="ic">${ok ? '✓' : order.indexOf(k) + 1}</div>
+      <div class="body"><b>${title}</b>${ok ? `<p>${okText}</p>` : (blocked(k) ? `<p>${L.first}</p>` : inner + msg)}</div></div>`;
+  };
+  const job = w.job || {};
+  let h = '';
+  h += st('ma', L.s_ma, fmt(L.s_ma_ok, {slug: w.ma_slug}),
+    s.ma === 'stopped' ? `<p>${L.s_ma_stopped}</p><div class="row"><button ${job.state === 'running' ? 'disabled' : ''} onclick="setup('start_ma')">${L.start}</button></div>`
+    : s.ma === 'unknown' ? `<p>${L.unknown}${esc(w.env_error)}</p>` : `<p>${L.s_ma_missing}</p>`);
+  h += st('po', L.s_po, L.s_po_ok,
+    job.state === 'running' ? `<p>${L.installing}</p>` :
+    `<p>${s.po === 'unknown' ? L.unknown + esc(w.env_error) : L.s_po_missing}</p>
+     ${job.state === 'error' ? `<div class="msg">${esc(job.message)}</div>` : ''}
+     <div class="row"><button onclick="setup('install_po')">${L.install}</button></div>`);
+  h += st('token', L.s_token, L.s_token_ok,
+    `<p>${L.s_token_help}</p><p>${L.target}: ${esc(w.ma_target)}</p>${s.token === 'rejected' || s.token === 'no_admin' ? `<div class="msg">${L['tok_' + s.token]}</div>` : ''}
+     <div class="row"><input id="i_token" type="password" autocomplete="off" placeholder="Token" onfocus="typing=true" onblur="typing=false">
+     <button onclick="setup('save_token',{token:document.getElementById('i_token').value,target:wizard.ma_target})">${L.save}</button>
+     <a href="/hassio/ingress/${esc(w.ma_slug || 'd5369777_music_assistant')}" target="_top"><button class="sec" type="button">${L.open_ma}</button></a></div>`);
+  h += st('email', L.s_email, L.s_email_ok,
+    `<p>${L.s_email_help}</p><div class="row"><input id="i_email" type="email" autocomplete="email" placeholder="name@example.com"
+     onfocus="typing=true" onblur="typing=false"><button onclick="setup('save_email',{email:document.getElementById('i_email').value})">${L.save}</button></div>`);
+  h += st('signin', L.s_signin, L.s_signin_ok,
+    w.login_active ? `<p>${L.s_signin_help}</p><div class="row"><button onclick="act('login_done')">${L.done}</button></div>` :
+    `<p>${L.s_signin_help}</p><div class="row"><button onclick="setup('login')">${L.login}</button></div>`);
+  h += st('active', L.s_active, L.s_active_ok,
+    `<p>${L.s_active_help}</p><div class="row"><button onclick="setup('finish')">${L.finish}</button></div>`);
+  document.getElementById('w_steps').innerHTML = h;
+}
+
 async function load(){
   try{
     const s = await (await fetch(base + 'api/status', {cache:'no-store'})).json();
+    lastDryRun = Boolean(s.dry_run);
     if (s.language && I18N[s.language] && L !== I18N[s.language]) { L = I18N[s.language]; labels(); }
     document.getElementById('st').innerHTML =
       `<b>${esc(s.status)}</b> · ${esc(s.message)}<br><small>${L.browser}: ${esc(s.browser_session)} · ` +
       `${L.provider}: ${esc(s.provider_state ?? '–')}${s.dry_run ? ' · <b>' + L.test + '</b>' : ''} · ${esc(s.now)}</small>`;
     document.getElementById('det').textContent = JSON.stringify(s, null, 1);
-    // sign-in required: start the browser automatically when the panel is opened (once per page load)
-    if (s.status === 'login_required' && !s.login_active && !autoStarted){ autoStarted = true; act('login'); }
+    try{
+      const w = await (await fetch(base + 'api/setup', {cache:'no-store'})).json();
+      // A manual view keeps the wizard data and progress; it changes no backend state.
+      wizard = w.complete ? null : w;
+      updatePanelView();
+    }catch(e){ wizard = null; updatePanelView(); }
+    // Preserve automatic re-login for active installations, not manual dry-run setup.
+    if (!wizard && !s.dry_run && s.status === 'login_required' && !s.login_active && !autoStarted){ autoStarted = true; act('login'); }
     if (s.login_active && !shown){
       const p = (base + 'websockify').replace(/^\//, '');
       vnc.src = base + 'vnc.html?autoconnect=1&resize=remote&reconnect=1&path=' + encodeURIComponent(p);

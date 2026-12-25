@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.1
+- New guided setup in YTM Login: detect Music Assistant, explicitly start it or install/start the official PO Token Generator, validate/save the MA token and configured Google e-mail, and sign in.
+- Only a separate, confirmed **Activate** action updates the selected provider. Test mode remains enabled until activation succeeds; working installations retain their existing address, login and configuration.
+- Supervisor manager access is restricted in the wizard client to fixed endpoints and approved app slugs; no redirects, status-driven or unconfirmed installs.
+- Add language setting `auto` for fresh installations, while existing language choices remain unchanged.
+- Retain the 0.3.2 browser-close fix inspired by [SalikLP](https://github.com/SalikLP) ([fork](https://github.com/SalikLP/ytm-cookie-sync)); new original YTM Cookie Sync icon and logo.
+- DE: Assistent für Neueinrichtung, bewusste Aktivierung erst nach Anmeldung und Bestätigung; vorhandene Konfiguration und Sitzung bleiben bestehen. Vielen Dank an SalikLP.
+
 ## 0.3.2
 - Fix a stuck sign-in window when Chromium is closed directly: release the remaining Xvfb/x11vnc processes and the sign-in lock so the window can be reopened without restarting the app. Closing alone does not force a cookie update. Thanks to [SalikLP](https://github.com/SalikLP) for inspiring this fix in their [fork](https://github.com/SalikLP/ytm-cookie-sync).
 - Add offline login-window lifecycle regression tests; preserve the existing sign-in, configuration and security behavior.
