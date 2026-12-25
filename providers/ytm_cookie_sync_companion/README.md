@@ -57,3 +57,23 @@ PYTHONDONTWRITEBYTECODE=1 python -m unittest discover -s native_ma_tests -v
 See the test output for what was actually exercised; a full real MA runtime smoke test
 and marketplace validation remain separate release gates. Based on documented APIs and
 the official template; this separate prototype is distributed under the repository's MIT licence.
+
+### Real server smoke (verified on MA 2.11.0)
+
+The separate test runtime is pinned to MA 2.11.0 and requires Python 3.14/uv.
+From the repository root:
+
+```sh
+uv run --project native_ma_tests python native_ma_tests/smoke_real_ma.py
+```
+
+This uses MA's official full-server testing fixture to load the actual plugin on
+loopback-only ephemeral ports, with discovery mocked and an empty disposable
+settings/database directory. It exercises the real manifest parser, native setup,
+native provider loading, options/actions, authenticated main-menu page endpoint, admin
+scope enforcement and HTTP method restrictions. Its YTM lifecycle and HA status sources
+are synthetic inputs, allowing green/red/stale behavior to be verified without a live
+HA instance or a Google account. No playback and no catalog admission tested.
+
+Verified on MA source tag 2.11.0 (commit dd04057ff91fbfa138bbf52853fe99013a82f65e),
+Python 3.14.11: 16 offline contract tests and the real full-server fixture smoke passed.
