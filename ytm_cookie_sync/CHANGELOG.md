@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.2
+- Fix a stuck sign-in window when Chromium is closed directly: release the remaining Xvfb/x11vnc processes and the sign-in lock so the window can be reopened without restarting the app. Closing alone does not force a cookie update. Thanks to [SalikLP](https://github.com/SalikLP) for inspiring this fix in their [fork](https://github.com/SalikLP/ytm-cookie-sync).
+- Add offline login-window lifecycle regression tests; preserve the existing sign-in, configuration and security behavior.
+- DE: Direkt geschlossenes Anmeldefenster kann ohne App-Neustart wieder geöffnet werden; keine erzwungene Cookie-Übertragung beim bloßen Schließen. Vielen Dank an [SalikLP](https://github.com/SalikLP).
+
 ## 0.3.1
 - Re-publish `sensor.ytm_cookie_sync` within a minute after a Home Assistant restart (previously it was missing until the next check).
 
