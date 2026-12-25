@@ -97,7 +97,7 @@ The guided setup is for fresh installations; existing active users keep their cu
 6. Confirm **Activate** once you have signed into the intended account. Music Assistant validates the provider update; test mode is disabled only on success.
 7. Check that YouTube Music plays in Music Assistant.
 
-Alternatively configure the app manually in the Configuration tab (also for external Music Assistant servers). Leave `dry_run: true` until ready. The wizard needs the Supervisor **manager** role to manage only the selected app actions and its own configuration; no installation/start happens without confirmation.
+Alternatively configure the app manually in the Configuration tab (also for external Music Assistant servers). In YTM Login, choose **Manual setup** to use Start sign-in, Sign-in finished, Check now and Renew now without the wizard. Leave `dry_run: true` while validating; switching views never changes settings or activates the provider. **Show setup wizard** returns to the current checklist. The wizard needs the Supervisor **manager** role to manage only the selected app actions and its own configuration; no installation/start happens without confirmation.
 
 > 💡 Do **not** browse YouTube in the app browser afterwards and do **not** sign out there – that would rotate or end the session Music Assistant uses.
 
@@ -249,7 +249,7 @@ Der neue Assistent ist für Neueinrichtungen gedacht; bestehende aktive Installa
 6. **Aktivieren** ausdrücklich bestätigen, wenn das richtige Konto angemeldet ist. Music Assistant prüft die Änderung; erst bei Erfolg wird der Testmodus ausgeschaltet.
 7. Wiedergabe in Music Assistant prüfen.
 
-Alternativ Einstellungen manuell im Konfigurationsreiter vornehmen (auch bei externem MA-Server). `dry_run: true` bis zur gewünschten Aktivierung lassen. Der Assistent benötigt die Supervisor-Rolle **manager** für gezielte App-Aktionen und eigene Optionen; keine Installation/kein Start ohne Bestätigung.
+Alternativ Einstellungen manuell im Konfigurationsreiter vornehmen (auch bei externem MA-Server). In YTM Login **Manuelle Einrichtung** wählen: Die bisherigen Knöpfe für Anmeldung und Prüfung bleiben verfügbar. Zum Prüfen `dry_run: true` lassen; der Ansichtswechsel ändert keine Einstellungen und aktiviert nichts. Mit **Assistent anzeigen** zur aktuellen Checkliste zurückkehren. Der Assistent benötigt die Supervisor-Rolle **manager** für gezielte App-Aktionen und eigene Optionen; keine Installation/kein Start ohne Bestätigung.
 
 > 💡 Im App-Browser danach **nicht** YouTube nutzen und **nicht** abmelden.
 

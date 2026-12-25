@@ -18,6 +18,7 @@
   #wiz{display:none;max-width:760px;margin:16px auto;padding:0 12px}
   #wiz h2{font-size:20px;margin:6px 0 4px;color:#fff}
   #wiz .sub{color:#999;margin-bottom:14px}
+  #manual_hint{display:none;max-width:760px;margin:12px auto;padding:0 12px;color:#aaa}
   .step{display:flex;gap:12px;padding:12px 14px;margin-bottom:8px;background:#1a1a1a;border:1px solid #2a2a2a;border-radius:10px}
   .step.cur{border-color:#2a6df4}
   .ic{flex:0 0 26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;background:#333;color:#aaa}
@@ -43,19 +44,21 @@
   <button id="b_login" onclick="act('login')"></button>
   <button id="b_done" class="sec" onclick="act('login_done')"></button>
   <button id="b_check" class="sec" onclick="act('check')"></button>
-  <button id="b_refresh" class="sec" onclick="if(confirm(L.confirm))act('refresh')"></button>
+  <button id="b_refresh" class="sec" onclick="confirmRefresh()"></button>
+  <button id="b_mode" class="sec" style="display:none" onclick="toggleManual()"></button>
 </header>
+<div id="manual_hint" role="status"></div>
 <details><summary id="s_details"></summary><pre id="det"></pre></details>
 <iframe id="vnc" title="browser"></iframe>
 <script>
 const I18N = {
   en: {login:'Start sign-in', done:'Sign-in finished', check:'Check now', refresh:'Renew now',
        details:'Details', browser:'Browser', provider:'Provider', test:'Test mode',
-       confirm:'Read the cookies from the browser now and send them to Music Assistant?',
+       confirm:'Read the cookies from the browser now and send them to Music Assistant?', confirm_test:'Read and validate the browser session now, without sending cookies in test mode?', manual:'Manual setup', show_wizard:'Show setup wizard', manual_hint:'Manual setup: use the Configuration tab for the MA server, token and account, and these controls to sign in or validate. Switching views does not alter settings or switch off test mode.',
        err:'Status unavailable: ',
        w_title:'Set up YTM Cookie Sync', w_sub:'Work through the steps from top to bottom. Everything that can be automated happens with one click.',
        s_ma:'Music Assistant app', s_ma_ok:'Installed and running ({slug}).',
-       s_ma_missing:'Not found. Please install the Music Assistant app first (Settings → Apps → App store, repository https://github.com/music-assistant/home-assistant-addon) and open this panel again.',
+       s_ma_missing:'No matching Music Assistant app detected. For an external or manually configured server, use Manual setup. Otherwise install Music Assistant (Settings → Apps → App store, repository https://github.com/music-assistant/home-assistant-addon).',
        s_ma_stopped:'Installed but not running.', start:'Start',
        s_po:'YT Music PO Token Generator app', s_po_ok:'Installed and running.',
        s_po_missing:'Needed by Music Assistant for YouTube Music playback.', install:'Install and start',
@@ -76,11 +79,11 @@ const I18N = {
        first:'Complete the steps above first.', confirmation:'Confirm this action first.', prerequisites:'Complete the preceding steps or check your configuration.', app_failed:'The requested app action failed.', save_failed:'Could not save your settings; existing values were kept.', already_active:'Use Configuration for your existing installation.', confirm_install_po:'Install and start the official YT Music PO Token Generator app?', confirm_start_ma:'Start the detected Music Assistant app?', confirm_finish:'Create or update the selected YouTube Music provider and activate live syncing? Confirm you signed into your intended Google account.', target:'Music Assistant target'},
   de: {login:'Anmeldung starten', done:'Anmeldung abgeschlossen', check:'Jetzt prüfen', refresh:'Jetzt erneuern',
        details:'Details', browser:'Browser', provider:'Provider', test:'Testmodus',
-       confirm:'Cookies jetzt aus dem Browser übernehmen und an Music Assistant übertragen?',
+       confirm:'Cookies jetzt aus dem Browser übernehmen und an Music Assistant übertragen?', confirm_test:'Browsersitzung jetzt lesen und im Testmodus prüfen, ohne Cookies zu übertragen?', manual:'Manuelle Einrichtung', show_wizard:'Assistent anzeigen', manual_hint:'Manuelle Einrichtung: MA-Server, Token und Konto im Konfigurationsreiter einstellen, hier anmelden oder prüfen. Der Ansichtswechsel ändert keine Einstellungen und schaltet den Testmodus nicht aus.',
        err:'Status nicht abrufbar: ',
        w_title:'YTM Cookie Sync einrichten', w_sub:'Die Schritte von oben nach unten durchgehen. Alles, was sich automatisieren lässt, geht mit einem Klick.',
        s_ma:'App „Music Assistant“', s_ma_ok:'Installiert und gestartet ({slug}).',
-       s_ma_missing:'Nicht gefunden. Bitte zuerst die App Music Assistant installieren (Einstellungen → Apps → App-Store, Repository https://github.com/music-assistant/home-assistant-addon) und dieses Panel danach neu öffnen.',
+       s_ma_missing:'Keine passende Music-Assistant-App erkannt. Bei externem oder manuell konfiguriertem Server „Manuelle Einrichtung“ wählen. Sonst Music Assistant installieren (Einstellungen → Apps → App-Store, Repository https://github.com/music-assistant/home-assistant-addon).',
        s_ma_stopped:'Installiert, aber nicht gestartet.', start:'Starten',
        s_po:'App „YT Music PO Token Generator“', s_po_ok:'Installiert und gestartet.',
        s_po_missing:'Braucht Music Assistant, damit YouTube Music abspielt.', install:'Installieren und starten',
@@ -109,21 +112,40 @@ function labels(){
   document.getElementById('s_details').textContent = L.details;
   document.getElementById('w_title').textContent = L.w_title;
   document.getElementById('w_sub').textContent = L.w_sub;
+  document.getElementById('manual_hint').textContent = L.manual_hint;
 }
 labels();
 // ingress base path (…/api/hassio_ingress/<token>/)
 const base = location.pathname.replace(/[^/]*$/, '');
 const vnc = document.getElementById('vnc');
 let shown = false, autoStarted = false, wizard = null, wizMsg = {}, typing = false;
+let manualMode = false, lastDryRun = true;
 const MSG_STEP = {save_token:'token', save_email:'email', install_po:'po', start_ma:'ma', login:'signin', finish:'active'};
 async function act(a){ await fetch(base + 'api/' + a, {method:'POST'}); setTimeout(load, 1500); }
+function confirmRefresh(){ if(confirm(lastDryRun ? L.confirm_test : L.confirm)) return act('refresh'); }
+function updatePanelView(){
+  const showWizard = Boolean(wizard) && !manualMode;
+  document.getElementById('wiz').style.display = showWizard ? 'block' : 'none';
+  for (const id of ['b_login','b_done','b_check','b_refresh']) document.getElementById(id).style.display = showWizard ? 'none' : '';
+  const mode = document.getElementById('b_mode');
+  mode.style.display = wizard ? '' : 'none';
+  mode.textContent = showWizard ? L.manual : L.show_wizard;
+  document.getElementById('manual_hint').style.display = wizard && manualMode ? 'block' : 'none';
+  if (showWizard && !typing) renderWizard(wizard);
+}
+function toggleManual(){
+  if (!wizard) return;
+  manualMode = !manualMode;
+  typing = false;
+  updatePanelView();
+}
 async function setup(a, body){
   body = body || {};
   if (['start_ma','install_po','finish'].includes(a)) {
     if (!confirm(L['confirm_' + a])) return;
     body.confirm = true;
   }
-  if (!wizard || !wizard.csrf) return;
+  if (!wizard || manualMode || !wizard.csrf) return;
   try {
     const response = await fetch(base + 'api/setup/' + a, {
       method:'POST', headers:{'Content-Type':'application/json','X-YTM-Setup-Token':wizard.csrf},
@@ -187,6 +209,7 @@ function renderWizard(w){
 async function load(){
   try{
     const s = await (await fetch(base + 'api/status', {cache:'no-store'})).json();
+    lastDryRun = Boolean(s.dry_run);
     if (s.language && I18N[s.language] && L !== I18N[s.language]) { L = I18N[s.language]; labels(); }
     document.getElementById('st').innerHTML =
       `<b>${esc(s.status)}</b> · ${esc(s.message)}<br><small>${L.browser}: ${esc(s.browser_session)} · ` +
@@ -194,14 +217,12 @@ async function load(){
     document.getElementById('det').textContent = JSON.stringify(s, null, 1);
     try{
       const w = await (await fetch(base + 'api/setup', {cache:'no-store'})).json();
-      // the wizard stays visible until every step is done; a running sign-in keeps its browser below
+      // A manual view keeps the wizard data and progress; it changes no backend state.
       wizard = w.complete ? null : w;
-      document.getElementById('wiz').style.display = wizard ? 'block' : 'none';
-      for (const b of ['b_login','b_done','b_check','b_refresh']) document.getElementById(b).style.display = wizard ? 'none' : '';
-      if (wizard && !typing) renderWizard(wizard);
-    }catch(e){ wizard = null; }
-    // sign-in required (after setup): start the browser automatically when the panel is opened
-    if (!wizard && s.status === 'login_required' && !s.login_active && !autoStarted){ autoStarted = true; act('login'); }
+      updatePanelView();
+    }catch(e){ wizard = null; updatePanelView(); }
+    // Preserve automatic re-login for active installations, not manual dry-run setup.
+    if (!wizard && !s.dry_run && s.status === 'login_required' && !s.login_active && !autoStarted){ autoStarted = true; act('login'); }
     if (s.login_active && !shown){
       const p = (base + 'websockify').replace(/^\//, '');
       vnc.src = base + 'vnc.html?autoconnect=1&resize=remote&reconnect=1&path=' + encodeURIComponent(p);

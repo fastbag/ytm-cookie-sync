@@ -27,7 +27,7 @@ Start this app and open **YTM Login** in the sidebar. A setup wizard guides you 
 5. **Sign in** in the browser shown in the panel – the app detects the sign-in by itself.
 6. **Activate** – explicitly confirm the selected provider and account. The provider is checked/created or updated; test mode is switched off only if Music Assistant accepts the update.
 
-Existing active users retain their address, browser profile and configuration; they do not have to run the wizard. For manual setups including external Music Assistant servers, use the Configuration tab. The wizard uses the Supervisor manager role for app detection, explicit start/install and storage of its own options. Nothing is installed or started without your confirmation. The values are stored in this Configuration tab. **Tip:** do not use YouTube in the app browser afterwards and do not sign out there.
+Existing active users retain their address, browser profile and configuration; they do not have to run the wizard. For manual setups including external Music Assistant servers, use the Configuration tab and choose **Manual setup** in YTM Login to restore the normal login and check controls while keeping test mode. Use **Show setup wizard** to return without losing saved setup progress. The wizard uses the Supervisor manager role for app detection, explicit start/install and storage of its own options. Nothing is installed or started without your confirmation. The values are stored in this Configuration tab. **Tip:** do not use YouTube in the app browser afterwards and do not sign out there.
 
 ## Entities
 `sensor.ytm_cookie_sync` – state `ok`, `login_required`, `refreshing`, `error`, `ma_error`, `no_provider`, `provider_disabled`, `dry_run`, `login_mode`; attributes with timestamps and a short cookie fingerprint (never cookie values).
@@ -74,7 +74,7 @@ Diese App starten und in der Seitenleiste **YTM Login** öffnen. Ein Einrichtung
 5. Im Browser im Panel **anmelden** – die App erkennt die Anmeldung selbst.
 6. **Aktivieren** – Provider und Konto ausdrücklich bestätigen. Provider prüfen/anlegen bzw. aktualisieren; Testmodus erst nach Erfolg ausschalten.
 
-Bestehende aktive Installationen behalten Adresse, Browserprofil und Konfiguration und benötigen den Assistenten nicht. Für manuelle Einrichtungen (auch externe Music-Assistant-Server) den Konfigurationsreiter verwenden. Die Eingaben landen in diesem Konfigurationsreiter. **Hinweis:** Im App-Browser danach nicht YouTube nutzen und nicht abmelden.
+Bestehende aktive Installationen behalten Adresse, Browserprofil und Konfiguration und benötigen den Assistenten nicht. Für manuelle Einrichtungen (auch externe Music-Assistant-Server) Konfigurationsreiter verwenden und in YTM Login **Manuelle Einrichtung** wählen. Die bisherigen Anmelde- und Prüfknöpfe funktionieren im Testmodus. **Assistent anzeigen** kehrt ohne Verlust der gespeicherten Fortschritte zurück. Die Eingaben landen in diesem Konfigurationsreiter. **Hinweis:** Im App-Browser danach nicht YouTube nutzen und nicht abmelden.
 
 ## Sicherheit
 Kein Google-Passwort in der App. Speichert man das Passwort im Passwortmanager des App-Browsers, liegt es unter Linux ohne Schlüsselbund nur schwach verschlüsselt im Datenordner der App (und damit in HA-Sicherungen). Protokolle enthalten nie Cookie-Werte oder Tokens. Sicherungen verschlüsselt halten. Die Supervisor-Rolle `manager` braucht der Einrichtungsassistent (Apps erkennen und auf Knopfdruck installieren).

@@ -17,6 +17,8 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - name: Test manual setup and legacy controls in actual panel JavaScript
+        run: node --test tests/test_manual_panel.js
       - name: Build the unchanged Home Assistant add-on image for amd64
         run: |
           set -eu
