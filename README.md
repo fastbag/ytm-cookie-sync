@@ -203,6 +203,7 @@ automation:
 - [Music Assistant](https://music-assistant.io) – the music server this app supports ([server](https://github.com/music-assistant/server), [apps](https://github.com/music-assistant/home-assistant-addon), [YouTube Music provider docs](https://music-assistant.io/music-providers/youtube-music/))
 - [yt-dlp](https://github.com/yt-dlp/yt-dlp) and [ytmusicapi](https://github.com/sigma67/ytmusicapi) – used by Music Assistant
 - [noVNC](https://github.com/novnc/noVNC), [x11vnc](https://github.com/LibVNC/x11vnc), [Chromium](https://www.chromium.org)
+- **[SalikLP](https://github.com/SalikLP)** – thanks for the inspiration for the sign-in window lifecycle fix in 0.3.2 ([their YTM Cookie Sync fork](https://github.com/SalikLP/ytm-cookie-sync)). After closing Chromium directly, this version releases the leftover display processes and lock so the sign-in window can be reopened without restarting the add-on. The fix is adapted to this project's existing single-account implementation.
 
 License: [MIT](LICENSE)
 
@@ -264,3 +265,6 @@ Kein Google-Passwort in der App, keine automatische Google-Anmeldung, keine Umge
 - **Wie oft neu anmelden?** Hängt von Google ab, typischerweise Wochen bis Monate.
 
 Optionen, Sensorzustände, Fehlerbehebung und technische Hintergründe: siehe englische Abschnitte oben bzw. Reiter **Dokumentation** der App.
+
+## Danksagung
+Vielen Dank an **[SalikLP](https://github.com/SalikLP)** für den Anstoß zur Korrektur des Anmeldefensters in Version 0.3.2 ([sein YTM Cookie Sync Fork](https://github.com/SalikLP/ytm-cookie-sync)). Wird Chromium direkt geschlossen, werden die verbliebenen Anzeigeprozesse und die Sperre freigegeben. Das Anmeldefenster kann ohne Neustart des Add-ons erneut geöffnet werden. Die Korrektur wurde an unsere bestehende Einzelkonto-Version angepasst.
