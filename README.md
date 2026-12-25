@@ -1,5 +1,7 @@
 # YTM Cookie Sync
 
+<img src="ytm_cookie_sync/logo.png" alt="YTM Cookie Sync icon: music note and cookie surrounded by sync arrows" width="160" height="160">
+
 **Keep the YouTube Music provider of [Music Assistant](https://music-assistant.io) signed in – without copying browser cookies by hand.**
 
 A Home Assistant **app** (formerly "add-on") for everyone who uses [Music Assistant](https://github.com/music-assistant/server) with [YouTube Music](https://music-assistant.io/music-providers/youtube-music/) and is tired of the message *"Your YouTube Music cookies have expired"*.
