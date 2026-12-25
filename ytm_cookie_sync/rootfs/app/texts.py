@@ -30,6 +30,8 @@ TEXTS: dict[str, dict[str, str]] = {
         "internal_error": "Internal error: {err}",
         "check_unclear": "YouTube sign-in check inconclusive (unreachable or consent page)",
         "push_verify_failed": "Cookies sent, but the follow-up check in Music Assistant failed",
+        "ma_not_ready": "Music Assistant cannot load YouTube Music, but not because of the sign-in "
+                        "(PO Token Generator or YouTube not reachable). Its session was kept",
         "notify_suffix": " Open the Home Assistant app → sidebar \"YTM Login\".",
         "stamp": "%Y-%m-%d %H:%M",
     },
@@ -62,6 +64,8 @@ TEXTS: dict[str, dict[str, str]] = {
         "internal_error": "Interner Fehler: {err}",
         "check_unclear": "YouTube-Anmeldeprüfung ohne eindeutiges Ergebnis (nicht erreichbar oder Einwilligungsseite)",
         "push_verify_failed": "Cookies übertragen, Nachkontrolle in Music Assistant aber nicht erfolgreich",
+        "ma_not_ready": "Music Assistant kann YouTube Music nicht laden, aber nicht wegen der Anmeldung "
+                        "(PO Token Generator oder YouTube nicht erreichbar). Die Sitzung blieb erhalten",
         "notify_suffix": " Home-Assistant-App öffnen → Seitenleiste „YTM Login“.",
         "stamp": "%d.%m.%Y · %H:%M Uhr",
     },

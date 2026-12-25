@@ -63,7 +63,7 @@ The app runs its **own Chromium browser on your Home Assistant host** – a dedi
 2. The app **reads the cookies directly from the browser's cookie database**. The browser is never remote-controlled (see [technical background](#technical-background) for why).
 3. The cookies are handed over through Music Assistant's **official setup-flow API**. Music Assistant validates them with its own premium check and restores the previous values if they do not work. The app never edits Music Assistant files or databases.
 4. The app **monitors** Music Assistant: every 30 minutes (local only), about 60 s after every Music Assistant restart, and every 12 hours with one page request to YouTube.
-5. If the provider fails, the app re-reads the cookies and sends them again – with limited retries, no loops.
+5. If the provider fails, Music Assistant first gets to load it again with its own stored session. If that does not help, the app re-reads its cookies and sends them – with limited retries, no loops.
 6. If Google has ended the session, the app **tells you** (sensor, notification, optionally on your phone). You open the panel, the browser starts by itself with your e-mail pre-filled, you sign in and confirm on your phone – the app does the rest.
 
 ## What it can and cannot do

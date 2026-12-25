@@ -3,15 +3,15 @@
 *(Deutsch weiter unten)*
 
 ## How it works
-Music Assistant's YouTube Music provider authenticates with browser cookies. Google rotates cookies in open YouTube tabs, so a cookie copied from your everyday browser stops working once you keep using YouTube there. Music Assistant does not store rotated cookies itself.
+Music Assistant's YouTube Music provider authenticates with browser cookies. Google rotates cookies in open YouTube tabs, so a cookie copied from your everyday browser stops working once you keep using YouTube there. Music Assistant stores rotated cookies itself only from version 2.11 on.
 
 This app keeps a **dedicated** browser session on your Home Assistant host that is used only for Music Assistant (the same idea as the "private window" method in the Music Assistant docs):
 
 1. You sign in once in the panel **YTM Login** (Chromium shown through noVNC, only reachable through Home Assistant ingress, admins only).
 2. The app reads the cookies **directly from the browser's cookie database**. The browser is never remote-controlled: in testing, YouTube deleted the session cookies when music.youtube.com was loaded in a DevTools-controlled browser.
 3. The cookies are handed to Music Assistant through the official setup-flow API (`config/providers/reconfigure` / `config/providers/setup` + `config/flows/submit`). Music Assistant runs its own premium check and restores the previous values on failure.
-4. Every `check_interval_minutes` the app asks Music Assistant whether the provider is healthy (local only). Every `deep_check_hours` one plain page request checks whether the cookies are still signed in at YouTube. After a Music Assistant restart a check runs after about 60 s.
-5. If the provider fails, the app re-reads the cookies and sends them again (limited retries: 5/15/45 min, then a 6 h pause and a notification).
+4. Every `check_interval_minutes` the app asks Music Assistant whether the provider is healthy (local only). Every `deep_check_hours` one plain page request checks whether the cookies last sent are still signed in at YouTube (not in test mode). After a Music Assistant restart a check runs after about 60 s.
+5. If the provider fails or that check does, the app first lets Music Assistant load the provider again with its own stored session, which may be newer. Only if that does not help does the app re-read its cookies and send them (limited retries: 5/15/45 min, then a 6 h pause and a notification).
 6. If Google has ended the session, the app reports **login_required** (sensor, persistent notification, optional phone notification). Open **YTM Login** → **Manual view** → **Start sign-in**; the Google sign-in page pre-fills your e-mail. The read-only status overview does not launch a browser. Sign in and confirm on your phone – the app detects the new cookies, finishes the sign-in by itself and sends them to Music Assistant.
 
 A fully unattended re-login after Google has ended the session is **not** possible and not attempted (no stored password, no 2FA/CAPTCHA circumvention).
@@ -50,15 +50,15 @@ Panel buttons or the action `hassio.addon_stdin` with `input`: `login`, `login_d
 # YTM Cookie Sync (Deutsch)
 
 ## Funktionsweise
-Der YouTube-Music-Provider von Music Assistant meldet sich mit Browser-Cookies an. Google rotiert Cookies in offenen YouTube-Tabs; ein aus dem Alltagsbrowser kopiertes Cookie wird ungültig, sobald man dort weiter YouTube nutzt. Music Assistant speichert rotierte Cookies nicht selbst.
+Der YouTube-Music-Provider von Music Assistant meldet sich mit Browser-Cookies an. Google rotiert Cookies in offenen YouTube-Tabs; ein aus dem Alltagsbrowser kopiertes Cookie wird ungültig, sobald man dort weiter YouTube nutzt. Music Assistant speichert rotierte Cookies erst ab Version 2.11 selbst.
 
 Die App hält eine **eigene** Browsersitzung auf dem Home-Assistant-Rechner, die nur Music Assistant nutzt (Prinzip „privates Fenster“ aus der Music-Assistant-Doku):
 
 1. Einmalige Anmeldung im Panel **YTM Login** (Chromium über noVNC, nur über Home-Assistant-Ingress, nur Admins).
 2. Die Cookies werden **direkt aus der Cookie-Datenbank** des Browsers gelesen, der Browser wird nie ferngesteuert.
 3. Übergabe an Music Assistant über die offizielle Setup-Flow-Schnittstelle; Music Assistant prüft selbst (Premium) und stellt bei Fehlern den alten Stand wieder her.
-4. Alle `check_interval_minutes` Prüfung des Provider-Status (nur lokal), alle `deep_check_hours` ein einzelner Seitenabruf bei YouTube, nach einem Music-Assistant-Neustart nach ca. 60 s.
-5. Fällt der Provider aus, werden die Cookies neu gelesen und übertragen (begrenzte Wiederholungen 5/15/45 min, dann 6 h Pause und Meldung).
+4. Alle `check_interval_minutes` Prüfung des Provider-Status (nur lokal), alle `deep_check_hours` ein einzelner Seitenabruf bei YouTube (nicht im Testmodus), nach einem Music-Assistant-Neustart nach ca. 60 s.
+5. Fällt der Provider oder diese Prüfung aus, lädt Music Assistant ihn zuerst mit seiner eigenen gespeicherten Sitzung neu, die neuer sein kann. Erst wenn das nicht hilft, werden die Cookies neu gelesen und übertragen (begrenzte Wiederholungen 5/15/45 min, dann 6 h Pause und Meldung).
 6. Hat Google die Sitzung beendet, meldet die App **login_required** (Sensor, Hinweis, optional Handy). Panel **YTM Login** öffnen → **Manuelle Ansicht** → **Anmeldung starten**; die Google-Anmeldeseite zeigt die vorausgefüllte E-Mail. Die reine Statusübersicht startet keinen Browser. Anmelden, auf dem Handy bestätigen – die App erkennt die neuen Cookies, schließt selbst ab und überträgt sie.
 
 Eine vollständig unbeaufsichtigte Neuanmeldung ist **nicht** möglich und wird nicht versucht (kein gespeichertes Passwort, keine Umgehung von 2FA/CAPTCHA).

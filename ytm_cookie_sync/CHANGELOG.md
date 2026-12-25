@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+- Fix: a renewal that Music Assistant takes more than two minutes to check is no longer reported as failed.
+- Fix: a session that is newer in Music Assistant is no longer replaced without need. When the provider fails, or the cookies last sent are signed out, Music Assistant first loads the provider with its own stored session. The app sends its cookies only if that does not help.
+- Fix: if only the PO Token Generator or YouTube is unreachable, no cookies are sent and the message says so.
+- Fix: test mode no longer asks YouTube in the background.
+- DE: Lange Prüfungen gelten nicht mehr als Fehler, neuere Sitzungen in Music Assistant werden nicht mehr unnötig ersetzt, und der Testmodus fragt YouTube nicht mehr im Hintergrund.
+
 ## 0.4.3
 - Fix: after an update the panel shows the new version without clearing the browser cache. Panel and noVNC files are revalidated on every use, and the panel address carries the version. Options, stored data and the sign-in are unchanged.
 - Checked in Edge, Chrome and Firefox on an isolated Home Assistant with synthetic accounts: update from 0.4.2 with a cached panel, and rollback to 0.4.2.

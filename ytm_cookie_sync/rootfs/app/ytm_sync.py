@@ -68,6 +68,9 @@ MIN_BROWSER_INTERVAL = 30 * 60      # at most one cookie check every 30 min
 LOGIN_TIMEOUT = 30 * 60             # sign-in mode ends after 30 min at the latest
 LOGIN_REQUIRED_RECHECK = 24 * 3600  # signed-out session: check only once a day
 BACKOFF = (5 * 60, 15 * 60, 45 * 60, 90 * 60)
+MA_LOAD_TIMEOUT = 330               # Music Assistant gives one provider load up to 300 s
+MA_FLOW_TIMEOUT = 660               # a refused session is followed by a second load
+MA_SETUP_FAILED = 5                 # MA error code: helper or service unreachable, not the session
 DEFAULT_MA_URL = "http://d5369777-music-assistant:8095"
 
 
@@ -247,35 +250,87 @@ class MusicAssistant:
         self.port = u.port or 8095
         self.token = token
 
-    def call(self, commands: list[tuple[str, dict]], timeout: float = 180) -> list:
-        """Run commands sequentially within one authenticated websocket session."""
+    def _connect(self, timeout: float) -> WSClient:
+        """Open an authenticated websocket session. The caller closes it."""
         if not self.token:
             raise MAError("No Music Assistant token configured (option ma_token)")
         try:
             ws = WSClient(self.host, self.port, "/ws", timeout=timeout)
-        except OSError as err:
+        except OSError:
             raise MAError("Music Assistant unreachable") from None
         try:
             ws.recv_json()  # server info
-            results = []
-            for idx, (cmd, args) in enumerate([("auth", {"token": self.token})] + commands, 1):
-                ws.send_json({"message_id": str(idx), "command": cmd, "args": args})
-                while True:
-                    msg = ws.recv_json()
-                    if msg.get("message_id") != str(idx) or msg.get("partial"):
-                        continue
-                    if "error_code" in msg:
-                        if idx == 1:
-                            raise MAError("Music Assistant rejected the token")
-                        raise MAError(f"{cmd}: Music Assistant rejected the request")
-                    if idx > 1:
-                        results.append(msg.get("result"))
-                    break
-            return results
-        except (WSClosed, OSError, ValueError) as err:
+            self._command(ws, "auth", {"token": self.token})
+        except BaseException:
+            ws.close()
+            raise
+        return ws
+
+    @staticmethod
+    def _command(ws: WSClient, cmd: str, args: dict, events: list | None = None):
+        """Run one command. Setup flow events that precede its answer go to ``events``."""
+        message_id = secrets.token_hex(8)
+        ws.send_json({"message_id": message_id, "command": cmd, "args": args})
+        while True:
+            msg = ws.recv_json()
+            if events is not None and msg.get("event") == "setup_flow_updated":
+                events.append(msg)
+            if msg.get("message_id") != message_id or msg.get("partial"):
+                continue
+            if "error_code" in msg:
+                if cmd == "auth":
+                    raise MAError("Music Assistant rejected the token")
+                raise MAError(f"{cmd}: Music Assistant rejected the request")
+            return msg.get("result")
+
+    def call(self, commands: list[tuple[str, dict]], timeout: float = 180) -> list:
+        """Run commands sequentially within one authenticated websocket session."""
+        ws = None
+        try:
+            ws = self._connect(timeout)
+            return [self._command(ws, cmd, args) for cmd, args in commands]
+        except (WSClosed, OSError, ValueError):
             raise MAError("Connection to Music Assistant lost") from None
         finally:
-            ws.close()
+            if ws:
+                ws.close()
+
+    def _submit(self, flow_id: str, values: dict) -> dict:
+        """Submit a setup flow form and return the step it ends on.
+
+        Music Assistant answers with a progress step when its check takes longer than two
+        minutes, and forgets a flow as soon as it is finished. So the last step can not be
+        asked for; it is pushed as an event to connections that are open at that moment.
+        """
+        deadline = time.time() + MA_FLOW_TIMEOUT
+        events: list[dict] = []
+        ws = None
+        try:
+            ws = self._connect(MA_LOAD_TIMEOUT)
+            step = self._command(ws, "config/flows/submit",
+                                 {"flow_id": flow_id, "values": values}, events) or {}
+            while step.get("type") == "progress":
+                if not events:
+                    remaining = deadline - time.time()
+                    if remaining <= 0:
+                        raise MAError("Music Assistant did not finish checking in time")
+                    ws.sock.settimeout(remaining)
+                    events.append(ws.recv_json())
+                msg = events.pop(0)
+                if msg.get("event") == "setup_flow_updated" and msg.get("object_id") == flow_id:
+                    step = msg.get("data") or step
+            return step
+        except TimeoutError:
+            raise MAError("Music Assistant did not finish checking in time") from None
+        except (WSClosed, OSError, ValueError):
+            raise MAError("Connection to Music Assistant lost") from None
+        finally:
+            if ws:
+                ws.close()
+
+    def reload(self, instance_id: str) -> None:
+        """Let Music Assistant load the provider again, with the session it has stored."""
+        self.call([("config/providers/reload", {"instance_id": instance_id})], timeout=MA_LOAD_TIMEOUT)
 
     def reachable(self) -> bool:
         try:
@@ -294,11 +349,13 @@ class MusicAssistant:
         conf = configs[0]
         inst = conf.get("instance_id")
         loaded_inst = next((p for p in (loaded or []) if p.get("instance_id") == inst), None)
+        error = conf.get("last_error")
         return {
             "exists": True,
             "instance_id": inst,
             "enabled": conf.get("enabled"),
-            "last_error": "provider reported an error" if conf.get("last_error") else None,
+            "last_error": "provider reported an error" if error else None,
+            "setup_failed": isinstance(error, dict) and error.get("error_code") == MA_SETUP_FAILED,
             "loaded": loaded_inst is not None,
             "available": bool(loaded_inst and loaded_inst.get("available", True)),
             "count": len(configs),
@@ -332,11 +389,7 @@ class MusicAssistant:
         if not values.get("username"):
             self._abort(step)
             return False, "No YouTube username known (set option yt_username)"
-        (res,) = self.call([("config/flows/submit", {"flow_id": step["flow_id"], "values": values})], timeout=300)
-        deadline = time.time() + 240  # Music Assistant may answer with a progress step first
-        while res.get("type") == "progress" and time.time() < deadline:
-            time.sleep(5)
-            (res,) = self.call([("config/flows/get", {"flow_id": step["flow_id"]})])
+        res = self._submit(step["flow_id"], values)
         rtype = res.get("type")
         if rtype == "finish":
             return True, "Music Assistant accepted the cookies (premium check passed)"
@@ -1013,6 +1066,11 @@ class Service:
         return d
 
     # ---- main logic
+    @staticmethod
+    def _healthy(st: dict) -> bool:
+        return bool(st.get("exists") and st["enabled"] and st["loaded"] and st["available"]
+                    and not st["last_error"])
+
     def check(self, force_refresh: bool = False) -> None:
         self.state["last_check"] = iso_now()
         try:
@@ -1035,7 +1093,7 @@ class Service:
             return
         inst = st["instance_id"]
         self.state["provider_instance"] = inst
-        healthy = st["enabled"] and st["loaded"] and st["available"] and not st["last_error"]
+        healthy = self._healthy(st)
         self.state["provider_state"] = "ok" if healthy else (
             st["last_error"] or ("disabled" if not st["enabled"] else "not loaded"))
         if not st["enabled"]:
@@ -1046,13 +1104,13 @@ class Service:
             reason = "manual request"
         elif not healthy:
             reason = f"provider error: {st['last_error'] or 'not loaded/available'}"
-        elif self.deep_hours and self._deep_due():
+        elif self.deep_hours and not self.dry_run and self._deep_due():
             self.state["last_deep_check"] = iso_now()
             res = deep_check(self.state["pushed_cookie"], self.browser.ua, self.browser.lang)
             if res is False:
-                reason = "deep check: the cookies in Music Assistant are no longer signed in"
+                reason = "deep check: the cookies last sent are no longer signed in"
             elif res is True:
-                log.info("Deep check: cookies in Music Assistant are still signed in")
+                log.info("Deep check: the cookies last sent are still signed in")
         if reason is None:
             self.state["retries"] = 0
             self.state["last_ok"] = iso_now()
@@ -1077,6 +1135,8 @@ class Service:
                                 self.t("next_attempt", reason=reason, wait=wait))
                 return
             if now - (self.state["last_browser_ts"] or 0) < MIN_BROWSER_INTERVAL:
+                return
+            if instance_id and not self.dry_run and self._settled_by_ma(instance_id, reason):
                 return
         log.info("Renewal started: %s", reason)
         self.set_status("refreshing", self.t("refreshing", reason=reason))
@@ -1131,6 +1191,40 @@ class Service:
             self.set_status("ok", self.t("ok_refreshed"))
         else:
             self._fail(self.t("push_verify_failed"))
+
+    def _settled_by_ma(self, instance_id: str, reason: str) -> bool:
+        """Let Music Assistant try its own session first; True if there is nothing to send.
+
+        That session may be newer than ours: Music Assistant 2.11 stores rotated cookies
+        itself, and the user may have signed in there. Loading the provider checks it.
+        """
+        log.info("Music Assistant checks its own session first: %s", reason)
+        self.set_status("refreshing", self.t("refreshing", reason=reason))
+        self.state["last_browser_ts"] = time.time()
+        try:
+            self.ma.reload(instance_id)
+        except MAError as err:
+            log.info("Reload: %s", err)  # the status below decides
+        try:
+            st = self.ma.ytmusic_status(instance_id)
+        except MAError as err:
+            self.state["provider_state"] = "unknown"
+            self.state["last_browser_ts"] = 0
+            self.set_status("ma_error", str(err))
+            return True
+        if self._healthy(st):
+            # the copy we sent is no longer the one in use, so it says nothing any more
+            self.state["pushed_cookie"] = ""
+            self.state["provider_state"] = "ok"
+            self.state["retries"] = 0
+            self.state["next_attempt_ts"] = 0
+            self.state["last_ok"] = iso_now()
+            self.set_status("ok", self.t("ok"))
+            return True
+        if st.get("setup_failed"):
+            self._fail(self.t("ma_not_ready"))
+            return True
+        return False
 
     def _fail(self, msg: str) -> None:
         self.state["retries"] = (self.state["retries"] or 0) + 1
