@@ -4,6 +4,7 @@ on:
     branches:
       - codex/fix-login-window-close
       - codex/ytm-041-wizard
+      - codex/ytm-042-status
 
 permissions:
   contents: read
@@ -31,6 +32,53 @@ jobs:
             -e PYTHONDONTWRITEBYTECODE=1 -e PYTHONPATH=/app \
             -v "$GITHUB_WORKSPACE/tests:/tests:ro" ytm-cookie-sync:ci \
             -m unittest discover -s /tests -v
+      - name: Render completed status overview in actual offline Chromium
+        run: |
+          docker run --rm -i --network none --entrypoint python3 ytm-cookie-sync:ci - <<'PY'
+          import json, os, pwd, re, shutil, subprocess, tempfile
+          from pathlib import Path
+          status = {"status":"ok","dry_run":False,"login_active":False,"language":"de",
+                    "browser_session":"signed in","provider_state":"ok",
+                    "browser_checked":"synthetic verification","last_ok":"synthetic verification"}
+          fixture = """<script>
+          document.body.dataset.fixturePosts = '0';
+          const statusFixture = """ + json.dumps(status) + """;
+          window.fetch = async (url, opts={}) => {
+            if (opts.method === 'POST') {
+              document.body.dataset.fixturePosts = String(Number(document.body.dataset.fixturePosts)+1);
+              throw Error('unexpected POST');
+            }
+            return {ok:true,json:async()=>String(url).endsWith('/api/setup')?{complete:true,language:'de'}:statusFixture};
+          };
+          setTimeout(()=>{
+            const bar=document.getElementById('health');
+            document.body.dataset.fullWidth=String(bar.getBoundingClientRect().width===document.documentElement.clientWidth);
+          },100);
+          </script>"""
+          html = Path('/app/index.html').read_text().replace('<script>',fixture+'<script>',1)
+          chrome = pwd.getpwnam('chrome')
+          chromium = shutil.which('chromium-browser') or shutil.which('chromium')
+          with tempfile.TemporaryDirectory() as tmp:
+              os.chmod(tmp,0o755)
+              page = Path(tmp)/'panel.html'
+              page.write_text(html)
+              for width in (1100,390):
+                  profile = Path(tmp)/f'profile-{width}'
+                  profile.mkdir()
+                  os.chown(profile,chrome.pw_uid,chrome.pw_gid)
+                  env = dict(os.environ, HOME='/home/chrome')
+                  run = subprocess.run(['su-exec','chrome',chromium,'--headless','--no-sandbox',
+                      '--disable-dev-shm-usage','--disable-gpu','--no-first-run',
+                      f'--user-data-dir={profile}',f'--window-size={width},900',
+                      '--virtual-time-budget=1500','--dump-dom',page.as_uri()],
+                      env=env,capture_output=True,text=True,timeout=60,check=True)
+                  dom=run.stdout
+                  bar=re.search(r'<div id="health"[^>]*data-level="good"[^>]*>([^<]+)</div>',dom)
+                  assert bar and bar.group(1)=='Eingeloggt · Browser angemeldet · Provider OK', dom[:1000]
+                  assert len(re.findall(r'<div class="step ok">',dom))==6
+                  assert 'data-fixture-posts="0"' in dom and 'data-full-width="true"' in dom
+                  print(f'PASS: full-width verified status and six read-only steps in Chromium (window {width}px)',flush=True)
+          PY
       - name: Real Chromium, Xvfb and VNC smoke test (network disabled)
         run: |
           docker run --rm -i --network none --entrypoint /bin/sh ytm-cookie-sync:ci -ec '

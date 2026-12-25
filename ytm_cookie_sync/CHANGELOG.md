@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.2
+- Keep the completed setup checklist visible as a read-only overview and a full-width status bar. Green only for verified browser and provider in live mode; signed-out and provider errors are distinguished, unverified status and test mode remain neutral.
+- Manual controls are still available. Viewing the status overview never initiates login, installs apps or changes settings. Background synchronization is unchanged.
+- DE: Sichtbare Einrichtungsübersicht und großer, ehrlicher Statusbalken. Keine Anmelde-, Installations- oder Konfigurationsaktion allein durch die Ansicht.
+
 ## 0.4.1
 - New guided setup in YTM Login: detect Music Assistant, explicitly start it or install/start the official PO Token Generator, validate/save the MA token and configured Google e-mail, and sign in.
 - Only a separate, confirmed **Activate** action updates the selected provider. Test mode remains enabled until activation succeeds; working installations retain their existing address, login and configuration.
