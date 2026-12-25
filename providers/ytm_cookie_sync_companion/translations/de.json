@@ -1,0 +1,16 @@
+{
+  "manifest": {
+    "name": "YTM Cookie Sync Begleiter",
+    "description": "Zeigt den Zustand der eingebauten YouTube-Music-Quellen und des vorhandenen lokalen YTM Cookie Sync Add-ons in Home Assistant. Keine Anmeldedaten oder Audioverarbeitung."
+  },
+  "page": { "label": "YTM Cookie Sync" },
+  "config_entries": {
+    "helper_panel_url": { "label": "Home-Assistant-Anmeldepanel (optionaler HTTPS-Link)", "description": "Normale HTTPS-Adresse zum eigenen YTM-Login-Panel. Bei lokalem HTTP oder Unsicherheit leer lassen. Keine Zugangsdaten, Tokens oder URL-Parameter." },
+    "language": {"label":"Sprache der Statusseite"},
+    "max_age_minutes": {"label":"Höchstalter der Helfermeldung", "description":"Minuten seit der letzten gemeldeten Prüfung. Veraltete Angaben werden nicht grün dargestellt."},
+    "check_status": {"label":"Status jetzt prüfen"},
+    "open_login": {"label":"Vorhandenes YTM-Login-Panel öffnen"}
+  },
+  "errors": { "invalid_panel_url": "Eine normale HTTPS-Adresse ohne Zugangsdaten, Parameter oder Fragment angeben oder leer lassen." },
+  "config_actions": { "manual_login": "YTM Login in Home Assistant öffnen. Es ist kein HTTPS-Link hinterlegt." }
+}

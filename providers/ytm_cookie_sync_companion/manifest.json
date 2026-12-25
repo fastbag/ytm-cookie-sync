@@ -1,0 +1,19 @@
+{
+  "type": "plugin",
+  "domain": "ytm_cookie_sync_companion",
+  "stage": "experimental",
+  "name": "YTM Cookie Sync Companion",
+  "description": "Check the lifecycle of the built-in YouTube Music providers and the status of an existing local YTM Cookie Sync Home Assistant app. No login, cookies or playback are handled by this companion.",
+  "codeowners": ["@fastbag"],
+  "provides": [],
+  "requirements": [],
+  "documentation": "https://github.com/fastbag/ytm-cookie-sync/tree/codex/ma-marketplace-prototype/providers/ytm_cookie_sync_companion",
+  "support_url": "https://github.com/fastbag/ytm-cookie-sync/issues",
+  "self_service": false,
+  "multi_instance": false,
+  "page": {
+    "label": "YTM Cookie Sync",
+    "scope": "system.manage",
+    "icon": "mdi-shield-check-outline"
+  }
+}

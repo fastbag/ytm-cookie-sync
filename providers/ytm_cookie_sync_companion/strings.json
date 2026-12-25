@@ -1,0 +1,16 @@
+{
+  "manifest": {
+    "name": "YTM Cookie Sync Companion",
+    "description": "Check the built-in YouTube Music sources and an existing local YTM Cookie Sync Home Assistant helper. No credentials or audio are handled here."
+  },
+  "page": { "label": "YTM Cookie Sync" },
+  "config_entries": {
+    "helper_panel_url": { "label": "Home Assistant login panel (optional HTTPS link)", "description": "Copy a normal HTTPS URL to your own YTM Login panel. Leave blank for local HTTP or if unsure. Do not paste credentials, tokens or query parameters." },
+    "language": {"label":"Status page language"},
+    "max_age_minutes": {"label":"Maximum age of helper status", "description":"Minutes since its last reported check; stale information is not green."},
+    "check_status": {"label":"Check status now"},
+    "open_login": {"label":"Open existing YTM Login panel"}
+  },
+  "errors": { "invalid_panel_url": "Enter a normal HTTPS URL without credentials, query or fragment, or leave this blank." },
+  "config_actions": { "manual_login": "Open the YTM Login panel in Home Assistant; no HTTPS helper link has been configured." }
+}
