@@ -19,6 +19,10 @@
   #wiz h2{font-size:20px;margin:6px 0 4px;color:#fff}
   #wiz .sub{color:#999;margin-bottom:14px}
   #manual_hint{display:none;max-width:760px;margin:12px auto;padding:0 12px;color:#aaa}
+  #health{box-sizing:border-box;width:100%;padding:16px 12px;text-align:center;font-size:clamp(18px,3vw,26px);font-weight:750;line-height:1.35;background:#3c321b;color:#ffe0a0}
+  #health[data-level="good"]{background:#176d3c;color:#f1fff5}
+  #health[data-level="bad"]{background:#8c262a;color:#fff4f4}
+  #health[data-level="neutral"]{background:#3c321b;color:#ffe0a0}
   .step{display:flex;gap:12px;padding:12px 14px;margin-bottom:8px;background:#1a1a1a;border:1px solid #2a2a2a;border-radius:10px}
   .step.cur{border-color:#2a6df4}
   .ic{flex:0 0 26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;background:#333;color:#aaa}
@@ -34,6 +38,7 @@
 </style>
 </head>
 <body>
+<div id="health" data-level="neutral" role="status" aria-live="polite"></div>
 <div id="wiz">
   <h2 id="w_title"></h2>
   <div class="sub" id="w_sub"></div>
@@ -57,6 +62,28 @@ const I18N = {
        confirm:'Read the cookies from the browser now and send them to Music Assistant?', confirm_test:'Read and validate the browser session now, without sending cookies in test mode?', manual:'Manual setup', show_wizard:'Show setup wizard', manual_hint:'Manual setup: use the Configuration tab for the MA server, token and account, and these controls to sign in or validate. Switching views does not alter settings or switch off test mode.',
        err:'Status unavailable: ',
        w_title:'Set up YTM Cookie Sync', w_sub:'Work through the steps from top to bottom. Everything that can be automated happens with one click.',
+       overview_title:'Setup overview', overview_sub:'Existing setup · read-only status. No settings are changed here.',
+       overview_existing:'Existing setup preserved; not re-checked separately.',
+       overview_account:'Existing account configuration preserved; no e-mail displayed.',
+       overview_ma_ok:'Music Assistant provider confirmed.',
+       overview_ma_pending:'Provider status needs checking.',
+       overview_signin_pending:'Browser session needs checking.',
+       overview_active_ok:'Live sync is active and verified.',
+       overview_active_pending:'Live sync is not verified.',
+       overview_manual:'Manual view', overview_back:'Show setup overview',
+       health_good:'Signed in · Browser signed in · Provider OK',
+       health_signed_out:'Signed out · Browser signed out',
+       health_signin_required:'Sign-in required · Browser status not verified',
+       health_provider_error:'Provider error · Browser signed in · Provider not OK',
+       health_provider_unknown:'Browser signed in · Provider not yet verified',
+       health_disabled:'Provider disabled · Browser signed in',
+       health_no_provider:'Browser signed in · Provider not configured yet',
+       health_dry:'Test mode · No cookie transfer',
+       health_checking:'Checking status …',
+       health_unknown:'Status not verified yet',
+       health_login:'Sign-in in progress',
+       health_unavailable:'Status unavailable',
+       health_error:'Provider error · Browser status not verified',
        s_ma:'Music Assistant app', s_ma_ok:'Installed and running ({slug}).',
        s_ma_missing:'No matching Music Assistant app detected. For an external or manually configured server, use Manual setup. Otherwise install Music Assistant (Settings → Apps → App store, repository https://github.com/music-assistant/home-assistant-addon).',
        s_ma_stopped:'Installed but not running.', start:'Start',
@@ -82,6 +109,28 @@ const I18N = {
        confirm:'Cookies jetzt aus dem Browser übernehmen und an Music Assistant übertragen?', confirm_test:'Browsersitzung jetzt lesen und im Testmodus prüfen, ohne Cookies zu übertragen?', manual:'Manuelle Einrichtung', show_wizard:'Assistent anzeigen', manual_hint:'Manuelle Einrichtung: MA-Server, Token und Konto im Konfigurationsreiter einstellen, hier anmelden oder prüfen. Der Ansichtswechsel ändert keine Einstellungen und schaltet den Testmodus nicht aus.',
        err:'Status nicht abrufbar: ',
        w_title:'YTM Cookie Sync einrichten', w_sub:'Die Schritte von oben nach unten durchgehen. Alles, was sich automatisieren lässt, geht mit einem Klick.',
+       overview_title:'Einrichtungsübersicht', overview_sub:'Bestehende Einrichtung · reine Statusanzeige. Hier werden keine Einstellungen geändert.',
+       overview_existing:'Bestehende Einrichtung beibehalten; nicht separat erneut geprüft.',
+       overview_account:'Bestehende Kontoeinrichtung unverändert; keine E-Mail angezeigt.',
+       overview_ma_ok:'Music-Assistant-Provider bestätigt.',
+       overview_ma_pending:'Provider-Status muss geprüft werden.',
+       overview_signin_pending:'Browsersitzung muss geprüft werden.',
+       overview_active_ok:'Aktive Synchronisierung bestätigt.',
+       overview_active_pending:'Aktive Synchronisierung nicht bestätigt.',
+       overview_manual:'Manuelle Ansicht', overview_back:'Einrichtungsübersicht anzeigen',
+       health_good:'Eingeloggt · Browser angemeldet · Provider OK',
+       health_signed_out:'Nicht eingeloggt · Browser abgemeldet',
+       health_signin_required:'Anmeldung erforderlich · Browserstatus nicht bestätigt',
+       health_provider_error:'Providerfehler · Browser angemeldet · Provider nicht OK',
+       health_provider_unknown:'Browser angemeldet · Provider noch nicht bestätigt',
+       health_disabled:'Provider deaktiviert · Browser angemeldet',
+       health_no_provider:'Browser angemeldet · Provider noch nicht eingerichtet',
+       health_dry:'Testmodus · Keine Cookie-Übertragung',
+       health_checking:'Status wird geprüft …',
+       health_unknown:'Status noch nicht bestätigt',
+       health_login:'Anmeldung läuft',
+       health_unavailable:'Status nicht abrufbar',
+       health_error:'Providerfehler · Browserstatus nicht bestätigt',
        s_ma:'App „Music Assistant“', s_ma_ok:'Installiert und gestartet ({slug}).',
        s_ma_missing:'Keine passende Music-Assistant-App erkannt. Bei externem oder manuell konfiguriertem Server „Manuelle Einrichtung“ wählen. Sonst Music Assistant installieren (Einstellungen → Apps → App-Store, Repository https://github.com/music-assistant/home-assistant-addon).',
        s_ma_stopped:'Installiert, aber nicht gestartet.', start:'Starten',
@@ -118,23 +167,72 @@ labels();
 // ingress base path (…/api/hassio_ingress/<token>/)
 const base = location.pathname.replace(/[^/]*$/, '');
 const vnc = document.getElementById('vnc');
-let shown = false, autoStarted = false, wizard = null, wizMsg = {}, typing = false;
-let manualMode = false, lastDryRun = true;
+let shown = false, wizard = null, wizMsg = {}, typing = false;
+let manualMode = false, lastDryRun = true, setupComplete = false, lastStatus = null;
 const MSG_STEP = {save_token:'token', save_email:'email', install_po:'po', start_ma:'ma', login:'signin', finish:'active'};
 async function act(a){ await fetch(base + 'api/' + a, {method:'POST'}); setTimeout(load, 1500); }
 function confirmRefresh(){ if(confirm(lastDryRun ? L.confirm_test : L.confirm)) return act('refresh'); }
+function browserVerified(s) { return s?.browser_session === 'signed in' && Boolean(s.browser_checked); }
+function providerVerified(s) { return s?.provider_state === 'ok' && Boolean(s.last_ok); }
+function healthStatus(s) {
+  if (!s) return ['neutral', L.health_unknown];
+  if (s.dry_run !== false) return ['neutral', s.dry_run === true ? L.health_dry : L.health_unknown];
+  if (s.login_active || s.status === 'login_mode') return ['neutral', L.health_login];
+  if (s.status === 'refreshing' || s.status === 'start') return ['neutral', L.health_checking];
+  if (s.browser_session === 'signed out') return ['bad', L.health_signed_out];
+  if (s.browser_session === 'signed in') {
+    if (s.status === 'ok' && browserVerified(s) && providerVerified(s)) return ['good', L.health_good];
+    if (s.status === 'provider_disabled') return ['neutral', L.health_disabled];
+    if (s.status === 'no_provider') return ['neutral', L.health_no_provider];
+    if (s.status === 'error' || s.status === 'ma_error' ||
+        (s.provider_state && !['ok','unknown'].includes(s.provider_state))) return ['bad', L.health_provider_error];
+    return ['neutral', L.health_provider_unknown];
+  }
+  if (s.status === 'login_required') return ['bad', L.health_signin_required];
+  if (s.status === 'ma_error' || s.status === 'error') return ['bad', L.health_error];
+  return ['neutral', L.health_unknown];
+}
+function renderHealth(s, unavailable = false) {
+  const [level, message] = unavailable ? ['neutral', L.health_unavailable] : healthStatus(s);
+  const bar = document.getElementById('health');
+  bar.dataset.level = level;
+  bar.textContent = message;
+}
+function renderOverview(s) {
+  document.getElementById('w_title').textContent = L.overview_title;
+  document.getElementById('w_sub').textContent = L.overview_sub;
+  const healthy = healthStatus(s)[0] === 'good';
+  const browserOk = browserVerified(s) && !s?.login_active;
+  const providerOk = providerVerified(s) && s?.status === 'ok';
+  const rows = [
+    [L.s_ma, providerOk ? L.overview_ma_ok : L.overview_ma_pending, providerOk],
+    [L.s_po, L.overview_existing, healthy],
+    [L.s_token, L.overview_existing, healthy],
+    [L.s_email, L.overview_account, healthy],
+    [L.s_signin, browserOk ? L.s_signin_ok : L.overview_signin_pending, browserOk],
+    [L.s_active, healthy ? L.overview_active_ok : L.overview_active_pending, healthy],
+  ];
+  document.getElementById('w_steps').innerHTML = rows.map(([title, detail, ok], i) =>
+    `<div class="step ${ok ? 'ok' : ''}"><div class="ic">${ok ? '✓' : i + 1}</div><div class="body"><b>${esc(title)}</b><p>${esc(detail)}</p></div></div>`).join('');
+}
 function updatePanelView(){
   const showWizard = Boolean(wizard) && !manualMode;
-  document.getElementById('wiz').style.display = showWizard ? 'block' : 'none';
-  for (const id of ['b_login','b_done','b_check','b_refresh']) document.getElementById(id).style.display = showWizard ? 'none' : '';
+  const showOverview = setupComplete && !manualMode;
+  document.getElementById('wiz').style.display = showWizard || showOverview ? 'block' : 'none';
+  for (const id of ['b_login','b_done','b_check','b_refresh']) document.getElementById(id).style.display = showWizard || showOverview ? 'none' : '';
   const mode = document.getElementById('b_mode');
-  mode.style.display = wizard ? '' : 'none';
-  mode.textContent = showWizard ? L.manual : L.show_wizard;
+  mode.style.display = wizard || setupComplete ? '' : 'none';
+  mode.textContent = setupComplete ? (showOverview ? L.overview_manual : L.overview_back) : (showWizard ? L.manual : L.show_wizard);
   document.getElementById('manual_hint').style.display = wizard && manualMode ? 'block' : 'none';
-  if (showWizard && !typing) renderWizard(wizard);
+  if (showOverview) renderOverview(lastStatus);
+  else if (showWizard && !typing) {
+    document.getElementById('w_title').textContent = L.w_title;
+    document.getElementById('w_sub').textContent = L.w_sub;
+    renderWizard(wizard);
+  }
 }
 function toggleManual(){
-  if (!wizard) return;
+  if (!wizard && !setupComplete) return;
   manualMode = !manualMode;
   typing = false;
   updatePanelView();
@@ -210,7 +308,9 @@ async function load(){
   try{
     const s = await (await fetch(base + 'api/status', {cache:'no-store'})).json();
     lastDryRun = Boolean(s.dry_run);
+    lastStatus = s;
     if (s.language && I18N[s.language] && L !== I18N[s.language]) { L = I18N[s.language]; labels(); }
+    renderHealth(s);
     document.getElementById('st').innerHTML =
       `<b>${esc(s.status)}</b> · ${esc(s.message)}<br><small>${L.browser}: ${esc(s.browser_session)} · ` +
       `${L.provider}: ${esc(s.provider_state ?? '–')}${s.dry_run ? ' · <b>' + L.test + '</b>' : ''} · ${esc(s.now)}</small>`;
@@ -218,11 +318,11 @@ async function load(){
     try{
       const w = await (await fetch(base + 'api/setup', {cache:'no-store'})).json();
       // A manual view keeps the wizard data and progress; it changes no backend state.
-      wizard = w.complete ? null : w;
+      setupComplete = w.complete === true;
+      wizard = setupComplete ? null : w;
       updatePanelView();
-    }catch(e){ wizard = null; updatePanelView(); }
-    // Preserve automatic re-login for active installations, not manual dry-run setup.
-    if (!wizard && !s.dry_run && s.status === 'login_required' && !s.login_active && !autoStarted){ autoStarted = true; act('login'); }
+    }catch(e){ wizard = null; setupComplete = false; updatePanelView(); }
+    // A passive status view never starts a sign-in or performs setup actions.
     if (s.login_active && !shown){
       const p = (base + 'websockify').replace(/^\//, '');
       vnc.src = base + 'vnc.html?autoconnect=1&resize=remote&reconnect=1&path=' + encodeURIComponent(p);
@@ -230,9 +330,9 @@ async function load(){
     } else if (!s.login_active && shown){
       vnc.src = 'about:blank'; vnc.style.display = 'none'; shown = false;
     }
-  }catch(e){ document.getElementById('st').textContent = L.err + e; }
+  }catch(e){ lastStatus = null; renderHealth(null, true); if (setupComplete) updatePanelView(); document.getElementById('st').textContent = L.err + e; }
 }
-load(); setInterval(load, 5000);
+renderHealth(null); load(); setInterval(load, 5000);
 </script>
 </body>
 </html>

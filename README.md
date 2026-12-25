@@ -1,6 +1,6 @@
 # YTM Cookie Sync
 
-**Version 0.4.1** · [Changelog](ytm_cookie_sync/CHANGELOG.md)
+**Version 0.4.2** · [Changelog](ytm_cookie_sync/CHANGELOG.md)
 
 <img src="ytm_cookie_sync/logo.png" alt="YTM Cookie Sync icon: music note and cookie surrounded by sync arrows" width="160" height="160">
 
@@ -102,12 +102,14 @@ Alternatively configure the app manually in the Configuration tab (also for exte
 > 💡 Do **not** browse YouTube in the app browser afterwards and do **not** sign out there – that would rotate or end the session Music Assistant uses.
 
 ## Daily operation
+The completed setup remains visible in YTM Login. The full-width status bar is green only when both the browser session and Music Assistant provider have been verified and live mode is enabled. Signed-out and provider errors are shown separately; test mode or an unverified status stays amber. The overview is read-only. Choose **Manual view** for the normal controls.
+
 Nothing to do. The sensor `sensor.ytm_cookie_sync` shows `ok`. Your phone, TV and other devices keep their own Google sessions and are not affected.
 
 ## When Google ends the session (re-login)
 Sooner or later Google may end the session (password change, security review, inactivity, …). Then:
 1. You get a notification *"YouTube Music: sign-in required"* (Home Assistant and, if configured, your phone).
-2. Open the Home Assistant app → sidebar **YTM Login**. The browser starts automatically with the Google sign-in page; your e-mail is pre-filled.
+2. Open the Home Assistant app → sidebar **YTM Login** → **Manual view** → **Start sign-in**. The overview itself does not launch a browser; the sign-in page pre-fills your e-mail.
 3. Enter your password, confirm on your phone.
 4. The app detects the **new** cookies, finishes the sign-in by itself after ~45 s and hands them to Music Assistant. The notification disappears.
 
@@ -229,7 +231,7 @@ Die App betreibt einen **eigenen Chromium-Browser auf dem Home-Assistant-Rechner
 3. Übergabe über die **offizielle Setup-Flow-Schnittstelle** von Music Assistant. MA prüft selbst (Premium) und stellt bei Fehlern den alten Stand wieder her.
 4. **Überwachung:** alle 30 min (nur lokal), ca. 60 s nach jedem Music-Assistant-Neustart, alle 12 h ein einzelner Seitenabruf bei YouTube.
 5. Bei Ausfall: Cookies neu lesen und übertragen, begrenzte Wiederholungen, keine Endlosschleifen.
-6. Hat Google die Sitzung beendet: **Meldung** (Sensor, Hinweis, optional Handy). Panel öffnen, Browser startet automatisch mit vorausgefüllter E-Mail, Passwort eingeben, auf dem Handy bestätigen – den Rest macht die App.
+6. Hat Google die Sitzung beendet: **Meldung** (Sensor, Hinweis, optional Handy). Panel öffnen, **Manuelle Ansicht** und **Anmeldung starten** wählen, Passwort eingeben, auf dem Handy bestätigen – den Rest macht die App.
 
 ## Voraussetzungen
 Home Assistant OS/Supervised (amd64 oder aarch64), die Apps **Music Assistant** (ab 2.10) und **YT Music PO Token Generator** aus dem [Music-Assistant-Repository](https://github.com/music-assistant/home-assistant-addon), ein Google-Konto mit **YouTube Premium**, ca. 600 MB Speicher.
@@ -253,9 +255,12 @@ Alternativ Einstellungen manuell im Konfigurationsreiter vornehmen (auch bei ext
 
 > 💡 Im App-Browser danach **nicht** YouTube nutzen und **nicht** abmelden.
 
+## Status im Alltag
+Die fertig eingerichtete Checkliste bleibt sichtbar. Der große Statusbalken zeigt nur bei bestätigter Browsersitzung und bestätigtem Provider im Live-Modus Grün; abgemeldeter Browser und Providerfehler werden unterschieden. Testmodus und ungeprüfter Status bleiben gelb/neutral. Die Übersicht ändert nichts; über **Manuelle Ansicht** bleiben die Bedienelemente verfügbar.
+
 ## Neuanmeldung, wenn Google die Sitzung beendet
 1. Meldung *„YouTube Music: neue Anmeldung nötig“* (Home Assistant, optional Handy).
-2. Home-Assistant-App → Seitenleiste **YTM Login** – der Browser startet automatisch, E-Mail ist vorausgefüllt.
+2. Home-Assistant-App → Seitenleiste **YTM Login** → **Manuelle Ansicht** → **Anmeldung starten**. Die E-Mail ist auf der Anmeldeseite vorausgefüllt; allein die Übersicht öffnet keinen Browser.
 3. Passwort eingeben, auf dem Handy bestätigen.
 4. Die App erkennt die **neuen** Cookies, schließt nach ca. 45 s selbst ab und überträgt sie. Die Meldung verschwindet.
 

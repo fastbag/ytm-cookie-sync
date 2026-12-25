@@ -8,21 +8,22 @@ const html = process.env.YTM_PANEL_TEST_HTML || fs.readFileSync(
   path.join(__dirname, '../ytm_cookie_sync/rootfs/app/index.html'), 'utf8');
 const source = html.match(/<script>([\s\S]*?)<\/script>/)[1];
 
-function panel({complete = false, dry_run = true, status = 'login_required'} = {}) {
+function panel({complete = false, dry_run = true, status = 'login_required', language = 'en',
+                browser_session = 'unknown', provider_state = 'unknown', browser_checked = null, last_ok = null} = {}) {
   const elements = new Map(), posts = [], confirmations = [];
   const data = {
-    status: { status, dry_run, login_active: false, language:'en', message:'synthetic' },
+    status: { status, dry_run, login_active: false, language, message:'synthetic', browser_session, provider_state, browser_checked, last_ok },
     setup: { complete, csrf:'synthetic-nonce', language:'en', steps:{
       ma:'missing', po:'missing', token:'ok', email:'ok', signin:'missing', active:'missing'
     }, ma_slug:null, ma_target:'', env_error:'', job:{} },
     failed: false,
   };
   const element = id => {
-    if (!elements.has(id)) elements.set(id, {style:{},textContent:'',innerHTML:'',value:''});
+    if (!elements.has(id)) elements.set(id, {style:{},dataset:{},textContent:'',innerHTML:'',value:''});
     return elements.get(id);
   };
   const context = vm.createContext({
-    document:{getElementById:element}, navigator:{language:'en'},
+    document:{getElementById:element}, navigator:{language},
     location:{pathname:'/api/hassio_ingress/synthetic/'},
     confirm: text => { confirmations.push(text); return true; },
     setTimeout:()=>0, setInterval:()=>0,
@@ -32,6 +33,7 @@ function panel({complete = false, dry_run = true, status = 'login_required'} = {
         return {ok:true,json:async()=>({ok:true})};
       }
       if (url.endsWith('api/setup') && data.failed) throw new Error('wizard unavailable');
+      if (url.endsWith('api/status') && data.statusFailed) throw new Error('status unavailable');
       return {ok:true,json:async()=> url.endsWith('api/setup')?data.setup:data.status};
     }
   });
@@ -77,13 +79,77 @@ test('unavailable wizard endpoint falls back to original controls', async () => 
   assert.equal(p.element('wiz').style.display,'none');
   assert.equal(p.posts.length,0); // failed detection cannot auto-start in test mode
 });
-test('existing active installations keep automatic re-login and normal controls', async () => {
-  const p = panel({complete:true,dry_run:false});
+test('completed active overview shows six read-only steps and exact green German status', async () => {
+  const p = panel({complete:true,dry_run:false,status:'ok',language:'de',
+                   browser_session:'signed in',provider_state:'ok',
+                   browser_checked:'2026-12-25T14:00:00+00:00',last_ok:'2026-12-25T14:00:00+00:00'});
   await p.run('load()');
+  assert.equal(p.element('health').dataset.level,'good');
+  assert.equal(p.element('health').textContent,'Eingeloggt · Browser angemeldet · Provider OK');
+  assert.equal(p.element('wiz').style.display,'block');
+  assert.equal(p.element('w_title').textContent,'Einrichtungsübersicht');
+  const overview = p.element('w_steps').innerHTML;
+  assert.equal((overview.match(/class="step /g)||[]).length,6);
+  assert.doesNotMatch(overview,/<button|<input|onclick|synthetic-nonce|@/);
+  assert.match(overview,/nicht separat erneut geprüft/);
+  for(const id of controls) assert.equal(p.element(id).style.display,'none');
+  assert.equal(p.element('b_mode').textContent,'Manuelle Ansicht');
+  assert.equal(p.posts.length,0);
+  p.run('toggleManual()');
   for(const id of controls) assert.equal(p.element(id).style.display,'');
-  assert.equal(p.element('b_mode').style.display,'none');
+  assert.equal(p.element('wiz').style.display,'none');
+  p.run('toggleManual()');
+  assert.equal(p.element('wiz').style.display,'block');
+  assert.equal(p.posts.length,0);
+});
+test('completed overview renders honest provider failure with browser still signed in', async () => {
+  const p = panel({complete:true,dry_run:false,status:'ma_error',language:'de',
+                   browser_session:'signed in',provider_state:'unknown',browser_checked:'verified'});
+  await p.run('load()');
+  assert.equal(p.element('health').dataset.level,'bad');
+  assert.equal(p.element('health').textContent,'Providerfehler · Browser angemeldet · Provider nicht OK');
+  assert.equal(p.element('wiz').style.display,'block');
+  assert.equal(p.posts.length,0);
+});
+test('signed-out overview is red, passive poll never opens the browser', async () => {
+  const p = panel({complete:true,dry_run:false,status:'login_required',
+                   browser_session:'signed out',provider_state:'unknown'});
+  await p.run('load()');
+  assert.equal(p.element('health').dataset.level,'bad');
+  assert.equal(p.element('health').textContent,'Signed out · Browser signed out');
+  assert.equal(p.posts.length,0);
+  p.run('toggleManual()');
+  await p.run('load()');
+  assert.equal(p.posts.length,0);
+  await p.run('act("login")');
   assert.equal(p.posts.length,1);
   assert.match(p.posts[0].url,/\/api\/login$/);
+});
+test('unknown, test mode, verifying and missing timestamps never falsely turn green', async () => {
+  const cases = [
+    {dry_run:true,status:'ok',browser_session:'signed in',provider_state:'ok',browser_checked:'verified',last_ok:'verified'},
+    {dry_run:false,status:'ok',browser_session:'unknown',provider_state:'ok',last_ok:'verified'},
+    {dry_run:false,status:'ok',browser_session:'signed in',provider_state:'ok'},
+    {dry_run:false,status:'refreshing',browser_session:'signed in',provider_state:'ok',browser_checked:'verified',last_ok:'verified'},
+    {dry_run:false,status:'provider_disabled',browser_session:'signed in',provider_state:'disabled',browser_checked:'verified'},
+  ];
+  for (const state of cases) {
+    const p = panel({complete:true,...state});
+    await p.run('load()');
+    assert.equal(p.element('health').dataset.level,'neutral');
+    assert.equal(p.posts.length,0);
+  }
+});
+test('a failed live status read removes stale green immediately', async () => {
+  const p = panel({complete:true,dry_run:false,status:'ok',browser_session:'signed in',
+                   provider_state:'ok',browser_checked:'verified',last_ok:'verified'});
   await p.run('load()');
-  assert.equal(p.posts.length,1);
+  assert.equal(p.element('health').dataset.level,'good');
+  assert.equal(p.element('health').textContent,'Signed in · Browser signed in · Provider OK');
+  p.data.statusFailed = true;
+  await p.run('load()');
+  assert.equal(p.element('health').dataset.level,'neutral');
+  assert.equal(p.element('health').textContent,'Status unavailable');
+  assert.doesNotMatch(p.element('w_steps').innerHTML,/class="step ok"/);
+  assert.equal(p.posts.length,0);
 });
