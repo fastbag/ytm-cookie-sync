@@ -1,5 +1,5 @@
 name: "YTM Cookie Sync"
-version: "0.3.2"
+version: "0.4.1"
 slug: ytm_cookie_sync
 description: "Keeps a dedicated YouTube Music browser session and renews the Music Assistant YouTube Music cookies when needed."
 url: "https://github.com/fastbag/ytm-cookie-sync"
@@ -11,6 +11,9 @@ boot: auto
 startup: application
 stdin: true
 homeassistant_api: true
+# setup wizard: detect Music Assistant, install the PO token generator on request, store options
+hassio_api: true
+hassio_role: manager
 ingress: true
 ingress_port: 8099
 ingress_entry: index.html
@@ -27,7 +30,7 @@ options:
   ma_url: "http://d5369777-music-assistant:8095"
   ma_token: ""
   yt_username: ""
-  language: en
+  language: auto
   notify_service: ""
   check_interval_minutes: 30
   deep_check_hours: 12
@@ -38,9 +41,9 @@ options:
   log_level: info
 schema:
   ma_url: url
-  ma_token: password
+  ma_token: "password?"
   yt_username: "str?"
-  language: list(en|de)
+  language: list(auto|en|de)
   notify_service: "str?"
   check_interval_minutes: "int(10,1440)"
   deep_check_hours: "int(0,168)"

@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - codex/fix-login-window-close
+      - codex/ytm-041-wizard
 
 permissions:
   contents: read
@@ -74,6 +75,7 @@ jobs:
               service = app.Service.__new__(app.Service)
               service.browser = browser
               service.auto_finish = True
+              service.wizard_pending = False
               service.login_ok_since = 1.0
               service.login_previous_status = ("login_required", "synthetic")
               service.state = {"status": "login_mode"}

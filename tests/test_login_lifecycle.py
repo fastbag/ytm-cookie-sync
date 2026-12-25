@@ -105,6 +105,7 @@ class LoginLifecycleTests(unittest.TestCase):
         svc.ha = Mock()
         svc.ma = Mock()
         svc.auto_finish = False
+        svc.wizard_pending = False
         svc.login_baseline = "-"
         svc.login_ok_since = 0.0
         svc.login_previous_status = None
@@ -122,6 +123,7 @@ class LoginLifecycleTests(unittest.TestCase):
         handler.service = service
         handler.path = path
         handler._allowed = Mock(return_value=True)
+        handler.headers = {"Host": "ha.local", "Sec-Fetch-Site": "same-origin"}
         handler._json = Mock()
         if method == "POST":
             handler.do_POST()

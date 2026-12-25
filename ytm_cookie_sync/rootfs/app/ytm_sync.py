@@ -23,6 +23,7 @@ import json
 import logging
 import os
 import queue
+import secrets
 import re
 import shutil
 import signal
@@ -41,6 +42,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cookiedb  # noqa: E402
+import supervisor as sv  # noqa: E402
 from texts import Translator  # noqa: E402
 from wsclient import WSClient, WSClosed, recv_frame, send_frame  # noqa: E402
 
@@ -66,6 +68,7 @@ MIN_BROWSER_INTERVAL = 30 * 60      # at most one cookie check every 30 min
 LOGIN_TIMEOUT = 30 * 60             # sign-in mode ends after 30 min at the latest
 LOGIN_REQUIRED_RECHECK = 24 * 3600  # signed-out session: check only once a day
 BACKOFF = (5 * 60, 15 * 60, 45 * 60, 90 * 60)
+DEFAULT_MA_URL = "http://d5369777-music-assistant:8095"
 
 
 def iso_now() -> str:
@@ -151,7 +154,11 @@ class State:
         self.data[k] = v
 
     def public(self) -> dict:
-        return {k: v for k, v in self.data.items() if k != "pushed_cookie"}
+        return {k: self.data.get(k) for k in (
+            "status", "message", "last_check", "last_ok", "last_refresh", "last_refresh_result",
+            "browser_session", "browser_checked", "provider_instance", "provider_state",
+            "pushed_fingerprint", "last_deep_check", "retries", "next_attempt_ts", "last_browser_ts"
+        )}
 
 
 # --------------------------------------------------------------------------- Home Assistant
@@ -179,7 +186,7 @@ class HomeAssistant:
             headers={"Authorization": f"Bearer {self.token}", "Content-Type": "application/json"},
         )
         try:
-            with urllib.request.urlopen(req, timeout=15) as resp:
+            with urllib.request.build_opener(urllib.request.ProxyHandler({}), sv.NoRedirect()).open(req, timeout=15) as resp:
                 resp.read()
         except (urllib.error.URLError, OSError) as err:
             log.warning("Home Assistant call %s failed: %s", path, err)
@@ -204,7 +211,7 @@ class HomeAssistant:
         req = urllib.request.Request("http://supervisor/core/api/states/sensor.ytm_cookie_sync",
                                      headers={"Authorization": f"Bearer {self.token}"})
         try:
-            with urllib.request.urlopen(req, timeout=10) as resp:
+            with urllib.request.build_opener(urllib.request.ProxyHandler({}), sv.NoRedirect()).open(req, timeout=10) as resp:
                 resp.read()
             return False
         except urllib.error.HTTPError as err:
@@ -247,7 +254,7 @@ class MusicAssistant:
         try:
             ws = WSClient(self.host, self.port, "/ws", timeout=timeout)
         except OSError as err:
-            raise MAError(f"Music Assistant unreachable ({self.host}:{self.port}): {err}") from err
+            raise MAError("Music Assistant unreachable") from None
         try:
             ws.recv_json()  # server info
             results = []
@@ -259,14 +266,14 @@ class MusicAssistant:
                         continue
                     if "error_code" in msg:
                         if idx == 1:
-                            raise MAError(f"Music Assistant rejected the token: {msg.get('details')}")
-                        raise MAError(f"{cmd}: {msg.get('details')} (code {msg.get('error_code')})")
+                            raise MAError("Music Assistant rejected the token")
+                        raise MAError(f"{cmd}: Music Assistant rejected the request")
                     if idx > 1:
                         results.append(msg.get("result"))
                     break
             return results
         except (WSClosed, OSError, ValueError) as err:
-            raise MAError(f"Connection to Music Assistant lost: {err}") from err
+            raise MAError("Connection to Music Assistant lost") from None
         finally:
             ws.close()
 
@@ -291,7 +298,7 @@ class MusicAssistant:
             "exists": True,
             "instance_id": inst,
             "enabled": conf.get("enabled"),
-            "last_error": conf.get("last_error"),
+            "last_error": "provider reported an error" if conf.get("last_error") else None,
             "loaded": loaded_inst is not None,
             "available": bool(loaded_inst and loaded_inst.get("available", True)),
             "count": len(configs),
@@ -317,7 +324,7 @@ class MusicAssistant:
         else:
             (step,) = self.call([("config/providers/setup", {"provider_domain": "ytmusic"})])
         if step.get("type") != "form":
-            return False, f"Unexpected flow step {step.get('type')}: {step.get('reason') or step.get('errors')}"
+            return False, "Unexpected Music Assistant setup flow step"
         values = self._form_values(step)
         values["cookie"] = cookie
         if username:
@@ -335,8 +342,8 @@ class MusicAssistant:
             return True, "Music Assistant accepted the cookies (premium check passed)"
         if rtype == "form":
             self._abort(res)
-            return False, f"Music Assistant rejected the cookies: {res.get('errors')}"
-        return False, f"Flow ended with {rtype}: {res.get('reason') or res.get('errors')}"
+            return False, "Music Assistant rejected the cookies"
+        return False, "Music Assistant setup flow did not finish"
 
     def _abort(self, step: dict) -> None:
         try:
@@ -547,7 +554,7 @@ def deep_check(cookie: str, ua: str, lang: str = "en-US") -> bool | None:
     req = urllib.request.Request(YTM_URL, headers={"Cookie": cookie, "User-Agent": ua,
                                                    "Accept-Language": f"{lang},{lang[:2]};q=0.9"})
     try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
+        with urllib.request.build_opener(urllib.request.ProxyHandler({}), sv.NoRedirect()).open(req, timeout=30) as resp:
             body = resp.read(3_000_000).decode("utf-8", errors="replace")
             final_url = resp.geturl()
     except (urllib.error.URLError, OSError) as err:
@@ -579,21 +586,83 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.send_error(403, "Only reachable through Home Assistant ingress")
         return False
 
+    def _api_path(self) -> str:
+        # Supervisor normally strips the ingress prefix; accept its exact prefixed form too.
+        parsed = urllib.parse.urlsplit(self.path)
+        if parsed.scheme or parsed.netloc or parsed.query or parsed.fragment:
+            return ""
+        path = parsed.path
+        prefixed = re.fullmatch(r"/api/hassio_ingress/[A-Za-z0-9_-]+(/api/[a-z_]+(?:/[a-z_]+)?)", path)
+        return prefixed.group(1) if prefixed else path
+
+    def _same_origin(self) -> bool:
+        site = self.headers.get("Sec-Fetch-Site")
+        if site and site != "same-origin":
+            return False
+        host = self.headers.get("Host", "")
+        if not host or any(c.isspace() or c in "/\\@" for c in host):
+            return False
+        origin = self.headers.get("Origin")
+        if not origin:
+            return True
+        try:
+            u = urllib.parse.urlsplit(origin)
+            if u.scheme not in ("http", "https") or not u.hostname or u.username or u.password or u.path or u.query or u.fragment:
+                return False
+            # The trusted Supervisor proxy may replace Host. Modern browsers still
+            # supply an unforgeable same-origin Fetch Metadata header in that case.
+            return u.netloc.lower() == host.lower() or site == "same-origin"
+        except ValueError:
+            return False
+
     def do_GET(self):
         if not self._allowed():
             return
+        path = self._api_path()
         p = urllib.parse.urlparse(self.path).path
         if p.endswith("/websockify"):
             return self._ws_bridge()
-        if p.endswith("/api/status"):
+        if path == "/api/status":
             return self._json(self.service.status_payload())
+        if path == "/api/setup":
+            return self._json(self.service.setup_payload())
         return super().do_GET()
 
     def do_POST(self):
         if not self._allowed():
             return
-        action = urllib.parse.urlparse(self.path).path.rsplit("/", 1)[-1]
-        if action in ("login", "login_done", "refresh", "check"):
+        if not self._same_origin():
+            return self.send_error(403)
+        if self.headers.get("Transfer-Encoding"):
+            return self.send_error(400)
+        path = self._api_path()
+        if path.startswith("/api/setup/"):
+            action = path.removeprefix("/api/setup/")
+            if action not in ("install_po", "start_ma", "save_token", "save_email", "login", "finish"):
+                return self.send_error(404)
+            nonce = self.headers.get("X-YTM-Setup-Token", "")
+            if not nonce.isascii() or not secrets.compare_digest(nonce, self.service.setup_nonce):
+                return self.send_error(403)
+            if self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower() != "application/json":
+                return self.send_error(415)
+            try:
+                raw_size = self.headers.get("Content-Length", "")
+                if not raw_size.isascii() or not raw_size.isdecimal():
+                    return self.send_error(400)
+                size = int(raw_size)
+                if size > 8192:
+                    return self.send_error(413)
+                raw = self.rfile.read(size)
+                if len(raw) != size:
+                    return self.send_error(400)
+                body = json.loads(raw)
+                if not isinstance(body, dict):
+                    return self.send_error(400)
+            except (ValueError, OSError):
+                return self.send_error(400)
+            return self._json(self.service.setup_action(action, body))
+        if path in ("/api/login", "/api/login_done", "/api/refresh", "/api/check"):
+            action = path.rsplit("/", 1)[-1]
             self.service.commands.put(action)
             return self._json({"ok": True, "queued": action})
         self.send_error(404)
@@ -668,11 +737,15 @@ class Service:
         with open(OPTIONS_FILE, encoding="utf-8") as fh:
             self.opt = json.load(fh)
         setup_logging(self.opt.get("log_level", "info"))
-        self.language = self.opt.get("language", "en")
+        self.language = self.opt.get("language") or "auto"
+        if self.language not in ("en", "de"):
+            self.language = "de" if sv.ha_language() == "de" else "en"
         self.t = Translator(self.language)
         self.state = State()
         self.ha = HomeAssistant(self.opt.get("notify_service", ""), self.t)
-        self.ma = MusicAssistant(self.opt.get("ma_url", ""), self.opt.get("ma_token", ""))
+        self.env: dict = {}
+        self.env_error = ""
+        self.ma = MusicAssistant(self.opt.get("ma_url") or DEFAULT_MA_URL, self.opt.get("ma_token", ""))
         self.browser = Browser(self.language)
         self.commands: queue.Queue = queue.Queue()
         self.dry_run = bool(self.opt.get("dry_run", True))
@@ -686,6 +759,222 @@ class Service:
         self.ma_reachable: bool | None = None
         self.next_ma_poll = 0.0
         self.next_sensor_check = time.time() + 60
+        self.token_state = "unknown"      # unknown | ok | missing | rejected | no_admin | unreachable
+        self.setup_job = {"action": None, "state": "idle", "message": ""}
+        self.wizard_pending = False
+        self.wizard_activation_queued = False
+        self.setup_lock = threading.Lock()
+        self.setup_nonce = secrets.token_urlsafe(32)
+
+    # ---- setup wizard
+    def _existing_active(self) -> bool:
+        # Legacy and manually configured active installations must keep their settings.
+        return not self.dry_run and not self.wizard_activation_queued and bool(self.opt.get("ma_token"))
+
+    def _detect(self) -> None:
+        try:
+            configured = self.opt.get("ma_url") or DEFAULT_MA_URL
+            preferred = next((slug for slug in sv.MA_SLUGS
+                              if urllib.parse.urlsplit(configured).hostname == sv.hostname(slug)), None)
+            # Do not silently switch a configured account to a different MA server.
+            preserve = bool(self.opt.get("ma_token")) or configured.rstrip("/") != DEFAULT_MA_URL
+            self.env = sv.environment(preferred=preferred, preserve=preserve)
+            self.env_error = ""
+        except (sv.SupervisorError, ValueError):
+            self.env, self.env_error = {}, "Supervisor detection unavailable"
+
+    def _ma_url(self) -> str:
+        configured = self.opt.get("ma_url") or DEFAULT_MA_URL
+        if self.opt.get("ma_token") or configured.rstrip("/") != DEFAULT_MA_URL:
+            return configured
+        slug = self.env.get("ma_slug")
+        return f"http://{sv.hostname(slug)}:8095" if slug in sv.MA_SLUGS else configured
+
+    @staticmethod
+    def _target_label(url: str) -> str:
+        # Never return a configured URL's userinfo, path, query or fragment to the panel.
+        u = urllib.parse.urlsplit(url)
+        return f"{u.hostname or 'd5369777-music-assistant'}:{u.port or 8095}"
+
+    @staticmethod
+    def _token_result(client: MusicAssistant) -> str:
+        if not client.token:
+            return "missing"
+        try:
+            client.call([("config/providers", {"provider_domain": "ytmusic"})], timeout=20)
+            return "ok"
+        except MAError as err:
+            text = str(err)
+            return ("rejected" if "rejected the token" in text else
+                    "unreachable" if ("unreachable" in text or "lost" in text) else "no_admin")
+
+    def validate_token(self) -> str:
+        self.token_state = self._token_result(self.ma)
+        return self.token_state
+
+    def _save_options(self, changes: dict) -> None:
+        # Persist first. Failed writes must never replace working runtime settings.
+        sv.save_own_options(changes)
+        self.opt.update(changes)
+
+    def setup_payload(self) -> dict:
+        if self._existing_active():
+            return {"complete": True, "language": self.language, "csrf": self.setup_nonce}
+        self._detect()
+        active = self.browser.login_active()
+        complete_cookies = Browser.peek_signin()[0] if not active else False
+        env, err = self.env, self.env_error
+        steps = {
+            "ma": "ok" if env.get("ma_state") == "started" else
+                  ("stopped" if env.get("ma_slug") else ("unknown" if err else "missing")),
+            "po": "ok" if env.get("po_state") == "started" else
+                  ("stopped" if env.get("po_state") else ("unknown" if err else "missing")),
+            "token": self.token_state,
+            "email": "ok" if self.opt.get("yt_username") else "missing",
+            "signin": "ok" if not active and complete_cookies and self.state["browser_session"] == "signed in" else "missing",
+            "active": "ok" if not self.dry_run and self.state["provider_state"] == "ok" else "missing",
+        }
+        # A read-only status call never saves options, sends cookies or exports an email address.
+        return {"steps": steps, "complete": False, "ma_slug": env.get("ma_slug"),
+                "ma_target": self._target_label(self._ma_url()) if env.get("ma_slug") else "",
+                "env_error": err, "job": dict(self.setup_job),
+                "login_active": active, "language": self.language, "csrf": self.setup_nonce}
+
+    def _app_job(self, action: str, slug: str) -> None:
+        try:
+            if action == "install_po":
+                sv.install_and_start(sv.PO_SLUG)
+            elif action == "start_ma" and slug in sv.MA_SLUGS:
+                sv.start_ma(slug)
+            else:
+                raise sv.SupervisorError("unsupported app")
+            self.setup_job.update(state="done", message="")
+        except sv.SupervisorError:
+            log.warning("Setup: requested app action failed")
+            self.setup_job.update(state="error", message="app_failed")
+
+    def _prerequisites(self, *, token: bool = False, email: bool = False) -> bool:
+        self._detect()
+        if self.env.get("ma_state") != "started" or self.env.get("po_state") != "started":
+            return False
+        if token and self.validate_token() != "ok":
+            return False
+        return not email or bool(self.opt.get("yt_username"))
+
+    def setup_action(self, action: str, body: dict) -> dict:
+        """Explicit wizard actions; never initiate changes from a status read."""
+        if not self.setup_lock.acquire(blocking=False):
+            return {"ok": False, "message": "busy"}
+        try:
+            if self._existing_active():
+                return {"ok": False, "message": "already_active"}
+            if self.setup_job["state"] == "running" or self.wizard_activation_queued:
+                return {"ok": False, "message": "busy"}
+            if self.browser.login_active():
+                return {"ok": False, "message": "busy"}
+            if action in ("install_po", "start_ma"):
+                if body.get("confirm") is not True:
+                    return {"ok": False, "message": "confirmation"}
+                self._detect()
+                slug = self.env.get("ma_slug")
+                if not slug or slug not in sv.MA_SLUGS:
+                    return {"ok": False, "message": "prerequisites"}
+                if action == "install_po" and self.env.get("ma_state") != "started":
+                    return {"ok": False, "message": "prerequisites"}
+                self.setup_job.update(action=action, state="running", message="")
+                threading.Thread(target=self._app_job, args=(action, slug), daemon=True).start()
+                return {"ok": True}
+            if action == "save_token":
+                token = body.get("token")
+                if not isinstance(token, str):
+                    return {"ok": False, "message": "token"}
+                token = token.strip()
+                if not 20 <= len(token) <= 4096 or any(c.isspace() for c in token):
+                    return {"ok": False, "message": "token"}
+                if not self._prerequisites():
+                    return {"ok": False, "message": "prerequisites"}
+                target = self._ma_url()
+                # Exact displayed target must match before a new token can be sent there.
+                if body.get("target") != self._target_label(target):
+                    return {"ok": False, "message": "prerequisites"}
+                candidate = MusicAssistant(target, token)
+                result = self._token_result(candidate)
+                if result != "ok":
+                    return {"ok": False, "message": result}
+                changes = {"ma_token": token}
+                if target != (self.opt.get("ma_url") or DEFAULT_MA_URL):
+                    changes["ma_url"] = target
+                self._save_options(changes)
+                self.ma = candidate
+                self.token_state = "ok"
+                return {"ok": True}
+            if action == "save_email":
+                email = body.get("email")
+                if not isinstance(email, str) or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email.strip()) or len(email) > 200:
+                    return {"ok": False, "message": "email"}
+                if not self._prerequisites(token=True):
+                    return {"ok": False, "message": "prerequisites"}
+                self._save_options({"yt_username": email.strip()})
+                return {"ok": True}
+            if action == "login":
+                if self.wizard_pending or not self._prerequisites(token=True, email=True):
+                    return {"ok": False, "message": "prerequisites"}
+                self.wizard_pending = True
+                self.commands.put("login")
+                return {"ok": True}
+            if action == "finish":
+                if body.get("confirm") is not True:
+                    return {"ok": False, "message": "confirmation"}
+                if not self._prerequisites(token=True, email=True) or self.state["browser_session"] != "signed in" or not Browser.peek_signin()[0]:
+                    return {"ok": False, "message": "prerequisites"}
+                self.wizard_activation_queued = True
+                self.commands.put("wizard_finish")
+                return {"ok": True}
+        except sv.SupervisorError:
+            return {"ok": False, "message": "save_failed"}
+        finally:
+            self.setup_lock.release()
+        return {"ok": False, "message": "unknown action"}
+
+    def wizard_finish(self) -> None:
+        """Only the confirmed UI action can leave test mode and update MA."""
+        if not self.wizard_activation_queued:
+            return
+        try:
+            if not self.dry_run or self.browser.login_active() or not self._prerequisites(token=True, email=True):
+                return
+            exp = self._verify_browser_only()
+            if not exp or not exp["complete"] or not exp["logged_in"]:
+                return
+            wanted = self.opt.get("ma_instance_id") or ""
+            try:
+                status = self.ma.ytmusic_status(wanted)
+            except MAError:
+                self.set_status("ma_error", self.t("wizard_token"))
+                return
+            if (wanted and not status["exists"]) or (status["exists"] and
+                    (not status["enabled"] or (status.get("count", 1) > 1 and not wanted))):
+                self.set_status("error", self.t("wizard_provider"))
+                return
+            self.state["next_attempt_ts"] = 0
+            self.state["last_browser_ts"] = 0
+            # One explicitly authorised attempt; do not persist live mode on failure.
+            self.dry_run = False
+            try:
+                self.refresh(status.get("instance_id"), reason="confirmed setup activation", manual=True)
+            finally:
+                self.dry_run = True
+            if self.state["status"] != "ok" or self.state["last_refresh_result"] != "success":
+                return
+            try:
+                self._save_options({"dry_run": False})
+            except sv.SupervisorError:
+                self.set_status("error", self.t("wizard_save"))
+                return
+            self.dry_run = False
+            log.info("Setup: confirmed activation succeeded")
+        finally:
+            self.wizard_activation_queued = False
 
     # ---- helpers
     def set_status(self, status: str, message: str, notify: str | None = None) -> None:
@@ -714,6 +1003,8 @@ class Service:
             st = self.ma.ytmusic_status(self.opt.get("ma_instance_id") or "")
         except MAError as err:
             self.state["provider_state"] = "unknown"
+            if "rejected the token" in str(err):
+                self.token_state = "rejected"
             self.set_status("ma_error", str(err))
             return
         if not st["exists"]:
@@ -855,14 +1146,15 @@ class Service:
                     url = (f"https://accounts.google.com/ServiceLogin?service=youtube&hl={self.language}&passive=true"
                            "&continue=" + urllib.parse.quote(YTM_URL, safe="") + "&Email=" + urllib.parse.quote(user))
                 # auto-finish only once the sign-in cookies CHANGED compared to now
-                self.auto_finish = relogin
-                self.login_baseline = Browser.peek_signin()[1]
+                was_complete, self.login_baseline = Browser.peek_signin()
+                self.auto_finish = relogin or not was_complete or self.wizard_pending
                 self.login_ok_since = 0.0
                 self.browser.start_login(url)
                 self.login_previous_status = previous_status
                 self.set_status("login_mode", self.t("login_mode"))
-            except BrowserError as err:
-                self.set_status("error", self.t("login_failed_start", err=err))
+            except (BrowserError, OSError):
+                self.wizard_pending = False
+                self.set_status("error", self.t("login_failed_start", err="browser start failed"))
         elif cmd == "login_done":
             self.auto_finish = False
             self.login_previous_status = None
@@ -874,7 +1166,11 @@ class Service:
             exp = self._verify_browser_only()
             new_session = bool(exp and exp["logged_in"] and exp["complete"]
                                and fingerprint(exp["cookie"]) != self.state["pushed_fingerprint"])
-            if new_session and self.state["provider_instance"]:
+            if self.wizard_pending:
+                # A completed wizard sign-in validates the session, not a provider write.
+                self.wizard_pending = False
+                return
+            elif new_session and self.state["provider_instance"] and not self.dry_run:
                 log.info("New sign-in detected – sending cookies to Music Assistant")
                 self.check(force_refresh=True)
             else:
@@ -884,6 +1180,8 @@ class Service:
             self.check(force_refresh=True)
         elif cmd == "check":
             self.check()
+        elif cmd == "wizard_finish":
+            self.wizard_finish()
         else:
             log.warning("Unknown command: %s (allowed: login, login_done, refresh, check)", cmd)
 
@@ -919,6 +1217,8 @@ class Service:
             # Restore the pre-login status; never trigger a forced cookie update here.
             self.auto_finish = False
             self.login_ok_since = 0.0
+            if cmd != "login_done":
+                self.wizard_pending = False
             previous_status, self.login_previous_status = self.login_previous_status, None
             if cmd != "login_done" and previous_status and self.state["status"] == "login_mode":
                 self.set_status(*previous_status)
@@ -956,6 +1256,8 @@ class Service:
 
     def run(self) -> None:
         self.browser.log_profile("at start")
+        # Existing configured MA connection is used unchanged; wizard detection is read-only.
+        log.info("Music Assistant access check: %s", self.validate_token())
         log.info("YTM Cookie Sync starting – check interval %d min, deep check %s h, dry_run=%s, language=%s",
                  self.interval // 60, self.deep_hours or "off", self.dry_run, self.language)
         Handler.service = self
@@ -979,7 +1281,7 @@ class Service:
                     self.check()
                     next_check = time.time() + self.interval
             except Exception as err:  # the service must never die from a single error
-                log.exception("Unexpected error: %s", err)
+                log.error("Unexpected error (%s)", err.__class__.__name__)
                 self.set_status("error", self.t("internal_error", err=err.__class__.__name__))
                 next_check = time.time() + self.interval
         log.info("Service stopping")

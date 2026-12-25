@@ -1,16 +1,16 @@
 configuration:
   ma_url:
     name: Music-Assistant-Adresse
-    description: Interne Adresse des Music-Assistant-Servers (Standard passt zur offiziellen Music-Assistant-App).
+    description: Interne Adresse des Music-Assistant-Servers. Bei einer Neueinrichtung ohne Token zeigt der Assistent die erkannte Music-Assistant-App an; bestehende Ziele bleiben unverändert.
   ma_token:
     name: Music-Assistant-Token
-    description: Langzeit-Zugriffstoken eines Music-Assistant-ADMIN-Benutzers (Music Assistant → Einstellungen → Profil → Langzeit-Zugriffstoken).
+    description: Langzeit-Zugriffstoken eines Music-Assistant-ADMIN-Benutzers. Am einfachsten im Panel „YTM Login“ (Einrichtungsassistent) eintragen.
   yt_username:
     name: YouTube-Konto
     description: E-Mail-Adresse des Google-Kontos (wird auf der Anmeldeseite vorausgefüllt und als Benutzername an Music Assistant übergeben).
   language:
     name: Sprache
-    description: Sprache der Statusmeldungen und Benachrichtigungen.
+    description: Sprache der Statusmeldungen und Benachrichtigungen (auto = Sprache von Home Assistant).
   notify_service:
     name: Benachrichtigungsdienst
     description: Optional, z. B. notify.mobile_app_mein_handy – erhält eine Meldung, wenn eine neue Anmeldung nötig ist.
@@ -28,7 +28,7 @@ configuration:
     description: Den YouTube-Music-Provider in Music Assistant anlegen, falls keiner existiert.
   dry_run:
     name: Testmodus
-    description: Alles prüfen, aber KEINE Cookies an Music Assistant übertragen.
+    description: Alles prüfen, aber KEINE Cookies an Music Assistant übertragen. Der Einrichtungsassistent schaltet ihn erst nach bestätigter und erfolgreicher Aktivierung aus.
   ma_instance_id:
     name: Provider-Instanz
     description: Optional, nur bei mehreren YouTube-Music-Providern nötig.
