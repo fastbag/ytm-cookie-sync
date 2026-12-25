@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.3
+- Fix: after an update the panel shows the new version without clearing the browser cache. Panel and noVNC files are revalidated on every use, and the panel address carries the version. Options, stored data and the sign-in are unchanged.
+- Checked in Edge, Chrome and Firefox on an isolated Home Assistant with synthetic accounts: update from 0.4.2 with a cached panel, and rollback to 0.4.2.
+- Create the backup Home Assistant offers with the update. To go back, restore this app from it (needs an internet connection). A browser may then show an older cached panel until its cache is cleared.
+- DE: Nach einem Update erscheint die neue Oberfläche, ohne den Browsercache zu löschen. Einstellungen und Anmeldung bleiben erhalten. Beim Update am besten die angebotene Sicherung anlegen; damit lässt sich 0.4.2 wiederherstellen.
+
 ## 0.4.2
 - Keep the completed setup checklist visible as a read-only overview and a full-width status bar. Green only for verified browser and provider in live mode; signed-out and provider errors are distinguished, unverified status and test mode remain neutral.
 - Manual controls are still available. Viewing the status overview never initiates login, installs apps or changes settings. Background synchronization is unchanged.

@@ -1,5 +1,5 @@
 name: "YTM Cookie Sync"
-version: "0.4.2"
+version: "0.4.3"
 slug: ytm_cookie_sync
 description: "Keeps a dedicated YouTube Music browser session and renews the Music Assistant YouTube Music cookies when needed."
 url: "https://github.com/fastbag/ytm-cookie-sync"
@@ -16,7 +16,8 @@ hassio_api: true
 hassio_role: manager
 ingress: true
 ingress_port: 8099
-ingress_entry: index.html
+# Keep v= equal to "version" above: a new address bypasses panels cached by older releases.
+ingress_entry: "index.html?v=0.4.3"
 panel_icon: mdi:youtube
 panel_title: "YTM Login"
 panel_admin: true

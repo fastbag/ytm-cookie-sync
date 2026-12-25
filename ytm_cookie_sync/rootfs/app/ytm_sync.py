@@ -573,9 +573,25 @@ def deep_check(cookie: str, ua: str, lang: str = "en-US") -> bool | None:
 # --------------------------------------------------------------------------- ingress web server
 class Handler(http.server.SimpleHTTPRequestHandler):
     service = None  # type: Service
+    _static = False
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=NOVNC_DIR, **kwargs)
+
+    def send_head(self):
+        self._static = True
+        try:
+            return super().send_head()
+        finally:
+            self._static = False
+
+    def end_headers(self):
+        # Panel and noVNC files: the browser may keep them, but must ask before each use (usually
+        # a short 304). Without this it guesses a lifetime from Last-Modified, up to several days,
+        # and keeps showing the old panel after an update.
+        if self._static:
+            self.send_header("Cache-Control", "no-cache")
+        super().end_headers()
 
     def log_message(self, fmt, *args):  # no access logs
         return

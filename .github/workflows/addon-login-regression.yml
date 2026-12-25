@@ -5,6 +5,7 @@ on:
       - codex/fix-login-window-close
       - codex/ytm-041-wizard
       - codex/ytm-042-status
+      - claude/ytm-043-cache
 
 permissions:
   contents: read

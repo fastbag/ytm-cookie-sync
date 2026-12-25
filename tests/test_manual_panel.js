@@ -153,3 +153,9 @@ test('a failed live status read removes stale green immediately', async () => {
   assert.doesNotMatch(p.element('w_steps').innerHTML,/class="step ok"/);
   assert.equal(p.posts.length,0);
 });
+
+test('panel address changes with every version, so older cached panels are bypassed', () => {
+  const config = fs.readFileSync(path.join(__dirname, '../ytm_cookie_sync/config.yaml'), 'utf8');
+  const version = config.match(/^version: "([^"]+)"/m)[1];
+  assert.equal(config.match(/^ingress_entry: "?([^"\s]+)"?\s*$/m)[1], `index.html?v=${version}`);
+});
