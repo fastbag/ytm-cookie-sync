@@ -136,7 +136,9 @@ class ExpiryTests(unittest.TestCase):
         self.svc.ma.ytmusic_status.side_effect = status
         self.svc.check()
         self.assertEqual(self.svc.state["status"], "login_required")
-        self.assertIn("Sign in", self.svc.state["message"])
+        self.assertIn("Manual view, then Start sign-in", self.svc.state["message"])
+        self.assertIn("Sign-in help", self.svc.state["message"])
+        self.assertNotIn("starts automatically", self.svc.state["message"])
 
     def test_message_reaches_the_user_after_an_outage(self):
         self.svc.ha.up = False
@@ -284,7 +286,8 @@ class ExpiryTests(unittest.TestCase):
         self.ma_ok = False
         self.minutes(3 * 60)
         self.assertEqual(self.svc.state["status"], "error")
-        self.assertIn("sign in again", self.svc.state["notice"]["message"])
+        self.assertIn("Wait for the next check", self.svc.state["notice"]["message"])
+        self.assertNotIn("sign in again", self.svc.state["notice"]["message"])
 
     def test_never_signed_in_here_is_not_asked_about(self):
         self.minutes(24 * 60)

@@ -23,6 +23,20 @@
   #v_out,#v_in{min-width:38px;font-size:20px;line-height:1}
   #v_back{margin-right:auto}
   #v_msg{display:none;padding:0 8px 5px;background:#1c1c1c;color:#bbb;font-size:12px}
+  #tips{display:flex;align-items:center;gap:6px;padding:4px 8px;background:#1c1c1c}
+  #tips #v_msg{flex:1;min-width:0;padding:0}
+  #v_help{flex:none;padding:6px 9px;min-height:36px;font-size:13px}
+  #viewer.full #v_help{max-width:45%;white-space:normal}
+  #help{box-sizing:border-box;width:min(92vw,440px);max-height:85dvh;overflow:auto;padding:20px;
+    color:#eee;background:#1c1c1c;border:1px solid #636363;border-radius:14px;font-size:16px;line-height:1.45}
+  #help::backdrop{background:rgba(0,0,0,.7)}
+  #help h2{margin:0 0 12px;font-size:19px}
+  #help p{margin:0 0 14px}
+  #help button{min-height:44px;width:100%}
+  @media(max-height:500px) and (orientation:landscape){
+    #viewer.full #tips{flex-direction:column}
+    #viewer.full #v_help{max-width:100%}
+  }
   #reopen{padding:10px;text-align:center;background:#16294d}
   /* Small screens: the sign-in window covers the whole panel. Position and height come from layout(). */
   #viewer.full{position:fixed;left:0;right:0;top:0;height:100%;z-index:10;flex-direction:column;background:#000;box-shadow:0 0 0 100vmax #000}
@@ -80,6 +94,7 @@
 <header id="hdr">
   <div id="st">…</div>
   <button id="b_login" onclick="act('login')"></button>
+  <button id="b_help" class="sec" aria-haspopup="dialog" onclick="showHelp()"></button>
   <button id="b_done" class="sec" onclick="act('login_done')"></button>
   <button id="b_check" class="sec" onclick="act('check')"></button>
   <button id="b_refresh" class="sec" onclick="confirmRefresh()"></button>
@@ -97,10 +112,21 @@
       <button id="v_in" class="sec" onclick="zoomBy(1)">+</button>
       <button id="v_done" class="sec" onclick="act('login_done')"></button>
     </div>
-    <div id="v_msg" role="status"></div>
+    <div id="tips">
+      <div id="v_msg" role="status"></div>
+      <button id="v_help" class="sec" aria-haspopup="dialog" onclick="showHelp()"></button>
+    </div>
   </div>
   <div id="stage"><iframe id="vnc" title="browser"></iframe><div id="wait" role="status"><div class="busy" id="wait_text"></div></div></div>
 </div>
+<dialog id="help" aria-labelledby="help_title">
+  <h2 id="help_title" tabindex="-1" autofocus></h2>
+  <p id="help_remote"></p>
+  <p id="help_prompt"></p>
+  <p id="help_stop"></p>
+  <p id="help_back"></p>
+  <form method="dialog"><button id="help_close"></button></form>
+</dialog>
 <script>
 const I18N = {
   en: {login:'Start sign-in', done:'I have signed in – check now', done_closed:'Check sign-in', check:'Check now', refresh:'Renew now',
@@ -144,15 +170,15 @@ const I18N = {
          finish:'Activating: sending the session to Music Assistant and checking it … this takes about a minute.', check:'Checking …', refresh:'Renewing …'},
        login_open:'The sign-in window is open further down. The sign-in is not finished yet.',
        login_away:'The sign-in is not finished yet. Continue with "Open sign-in window" at the top.',
-       open_window:'Open sign-in window', v_back:'‹ Back', v_keys:'Keyboard', v_done:'Done', v_in:'Larger', v_out:'Smaller',
+       open_window:'Open sign-in window', v_back:'‹ Back', v_keys:'Keyboard', v_done:'Check', v_in:'Larger', v_out:'Smaller',
        v_hint:'Tap a field, then "Keyboard". Swipe to scroll.',
        v_wait:'The sign-in page is loading … please do not tap yet.',
        v_slow:'The page may still be loading. If a tap does nothing, wait a moment and tap again.',
-       login_detected:'Sign-in detected. It is checked automatically in less than a minute; you need not click anything.',
+       login_detected:"Sign-in detected. Verification is still pending. Please wait.",
        op_done:'Finished. The result is in the status line.', retry:'You can try again.',
        failed:'The request failed.', no_answer:'No answer yet. Check the status, then try again if needed.', internal:'An unexpected error occurred.',
-       login_failed:'The sign-in window could not be opened.', not_signed_in:'No YouTube Music sign-in was found in the app browser.',
-       signin_unclear:'The sign-in could not be checked (YouTube or the app browser did not answer).',
+       login_failed:'The sign-in window could not be opened.', not_signed_in:'No YouTube Music sign-in was found in the app browser. Read Sign-in help before continuing.',
+       signin_unclear:'YouTube or the app browser did not respond. Sign-in is unconfirmed. Wait for the status without entering your password again.',
        finish_failed:'Activation failed, test mode stays on.',
        s_token:'Music Assistant token (admin)', s_token_ok:'Token accepted. Music Assistant will validate provider activation.',
        s_token_help:'In Music Assistant (as an admin): Settings → Profile → Long-lived access tokens → Create token, name it "ytm_cookie_sync", copy it and paste it here.',
@@ -163,7 +189,14 @@ const I18N = {
        s_email_help:'The e-mail address of your YouTube Premium account. Only used to pre-fill the sign-in page and as user name in Music Assistant.',
        email_bad:'Please enter a valid e-mail address.',
        s_signin:'Sign in to YouTube Music', s_signin_ok:'Signed in.',
-       s_signin_help:'Open the sign-in window, sign in to the specified Premium account, and confirm on your phone. The app detects the sign-in by itself, or you have it checked with the button; activation is separate.',
+       help_link:"Sign-in help",
+       help_title:"Passkey or paste unavailable?",
+       help_remote:"This browser runs in Home Assistant. It cannot use Face ID or your phone’s saved passkey directly. Signing in separately in Safari or Chrome will not connect this session.",
+       help_prompt:"If Google offers “Try another way”, check whether you can confirm on your phone. Approve only your own request for the right account. Google may still require another step.",
+       help_stop:"No suitable option? Stop here. Do not copy passwords into the remote clipboard or keep retrying. You can reopen YTM Login on a computer to see the same remote browser.",
+       help_back:"On a phone, Back hides the window. Sign-in remains open. Use Check only after you have signed in. Checking closes the window.",
+       help_close:"Close help",
+       s_signin_help:"The sign-in window runs in Home Assistant. Your phone’s passkeys are not directly available here. Check only after signing in to the intended Premium account. Activation is separate.",
        s_active:'Activate', s_active_ok:'Done – Music Assistant uses the cookies, the app watches them from now on.',
        s_active_help:'Only after your explicit confirmation: validates and updates or creates the provider in Music Assistant, then switches off test mode if successful.',
        finish:'Finish setup', unknown:'Cannot check (missing permission?): ', busy:'Please wait …',
@@ -209,15 +242,15 @@ const I18N = {
          finish:'Wird aktiviert: Sitzung wird an Music Assistant übertragen und geprüft … das dauert etwa eine Minute.', check:'Wird geprüft …', refresh:'Wird erneuert …'},
        login_open:'Das Anmeldefenster ist weiter unten geöffnet. Die Anmeldung ist noch nicht abgeschlossen.',
        login_away:'Die Anmeldung ist noch nicht abgeschlossen. Oben über „Anmeldefenster öffnen“ geht es weiter.',
-       open_window:'Anmeldefenster öffnen', v_back:'‹ Zurück', v_keys:'Tastatur', v_done:'Fertig', v_in:'Größer', v_out:'Kleiner',
+       open_window:'Anmeldefenster öffnen', v_back:'‹ Zurück', v_keys:'Tastatur', v_done:'Prüfen', v_in:'Größer', v_out:'Kleiner',
        v_hint:'Feld antippen, dann „Tastatur“. Wischen scrollt.',
        v_wait:'Die Anmeldeseite lädt … bitte noch nicht tippen.',
        v_slow:'Die Seite lädt vielleicht noch. Reagiert ein Tipp nicht, kurz warten und noch einmal tippen.',
-       login_detected:'Anmeldung erkannt. Sie wird in weniger als einer Minute automatisch geprüft, du musst nichts anklicken.',
+       login_detected:"Anmeldung erkannt. Die Prüfung steht noch aus. Bitte warten.",
        op_done:'Fertig. Das Ergebnis steht in der Statuszeile.', retry:'Du kannst es erneut versuchen.',
        failed:'Die Anfrage ist fehlgeschlagen.', no_answer:'Noch keine Antwort. Prüfe den Status und versuche es bei Bedarf erneut.', internal:'Ein unerwarteter Fehler ist aufgetreten.',
-       login_failed:'Das Anmeldefenster konnte nicht geöffnet werden.', not_signed_in:'Im App-Browser wurde keine YouTube-Music-Anmeldung gefunden.',
-       signin_unclear:'Die Anmeldung konnte nicht geprüft werden (YouTube oder der App-Browser hat nicht geantwortet).',
+       login_failed:'Das Anmeldefenster konnte nicht geöffnet werden.', not_signed_in:'Im App-Browser wurde keine YouTube-Music-Anmeldung gefunden. Nutze die Anmeldehilfe, bevor du fortfährst.',
+       signin_unclear:'Keine Antwort von YouTube oder dem App-Browser. Die Anmeldung ist unbestätigt. Warte auf den Status, ohne dein Passwort erneut einzugeben.',
        finish_failed:'Aktivierung fehlgeschlagen, der Testmodus bleibt an.',
        s_token:'Music-Assistant-Token (Admin)', s_token_ok:'Token akzeptiert. Music Assistant prüft die Provider-Aktivierung.',
        s_token_help:'In Music Assistant (als Admin): Einstellungen → Profil → Langzeit-Zugriffstoken → Token erstellen, Name „ytm_cookie_sync“, kopieren und hier einfügen.',
@@ -228,14 +261,26 @@ const I18N = {
        s_email_help:'E-Mail-Adresse deines YouTube-Premium-Kontos. Wird nur auf der Anmeldeseite vorausgefüllt und als Benutzername an Music Assistant übergeben.',
        email_bad:'Bitte eine gültige E-Mail-Adresse eingeben.',
        s_signin:'Bei YouTube Music anmelden', s_signin_ok:'Angemeldet.',
-       s_signin_help:'Anmeldefenster öffnen, mit dem angegebenen Premium-Konto anmelden und auf dem Handy bestätigen. Die App erkennt die Anmeldung selbst, oder du lässt sie mit dem Knopf prüfen; Aktivierung erfolgt separat.',
+       help_link:"Anmeldehilfe",
+       help_title:"Passkey oder Einfügen klappt nicht?",
+       help_remote:"Dieser Browser läuft in Home Assistant. Er kann Face ID und den gespeicherten Passkey deines Handys hier nicht direkt nutzen. Eine separate Anmeldung in Safari oder Chrome verbindet diese Sitzung nicht.",
+       help_prompt:"Falls Google „Andere Option wählen“ anbietet, prüfe, ob du die Anmeldung am Handy bestätigen kannst. Bestätige nur deine eigene Anfrage für das richtige Konto. Google kann weitere Schritte verlangen.",
+       help_stop:"Keine passende Option? Hör hier auf. Kopiere kein Passwort in die Zwischenablage des Fernbrowsers und wiederhole die Eingabe nicht. Am PC kannst du YTM Login mit demselben Fernbrowser öffnen.",
+       help_back:"Am Handy blendet „Zurück“ das Fenster aus. Die Anmeldung bleibt offen. Erst nach der Anmeldung „Prüfen“ wählen. Das schließt das Fenster.",
+       help_close:"Hilfe schließen",
+       s_signin_help:"Das Fenster läuft in Home Assistant. Passkeys deines Handys sind hier nicht direkt verfügbar. Erst nach der Anmeldung mit dem richtigen Premium-Konto prüfen. Die Aktivierung folgt separat.",
        s_active:'Aktivieren', s_active_ok:'Fertig – Music Assistant nutzt die Cookies, die App überwacht sie ab jetzt.',
        s_active_help:'Nur nach deiner ausdrücklichen Bestätigung: Provider in Music Assistant prüfen und aktualisieren oder anlegen; erst bei Erfolg wird der Testmodus ausgeschaltet.',
        finish:'Einrichtung abschließen', unknown:'Nicht prüfbar (fehlende Berechtigung?): ', busy:'Bitte warten …',
        first:'Erst die Schritte darüber erledigen.', confirmation:'Bestätige die Aktion zuerst.', prerequisites:'Erst die vorherigen Schritte ausführen oder Konfiguration prüfen.', app_failed:'Die angeforderte App-Aktion ist fehlgeschlagen.', save_failed:'Einstellungen konnten nicht gespeichert werden; bisherige Werte bleiben erhalten.', already_active:'Bestehende Installation im Konfigurationsreiter bearbeiten.', confirm_install_po:'Offizielle App YT Music PO Token Generator installieren und starten?', confirm_start_ma:'Erkannte Music-Assistant-App starten?', confirm_finish:'Ausgewählten YouTube-Music-Provider anlegen/aktualisieren und aktive Synchronisierung einschalten? Bestätige, dass du dich mit dem beabsichtigten Google-Konto angemeldet hast.', target:'Music-Assistant-Ziel'}
 };
 let L = I18N[(navigator.language || 'en').slice(0, 2)] || I18N.en;
+// Help never sends an action to the remote browser or reads its contents.
+function showHelp(){ document.getElementById('help').showModal(); }
 function labels(){
+  for (const id of ['help_title','help_remote','help_prompt','help_stop','help_back','help_close'])
+    document.getElementById(id).textContent = L[id];
+  for (const id of ['b_help','v_help']) document.getElementById(id).textContent = L.help_link;
   document.getElementById('b_login').textContent = L.login;
   document.getElementById('b_check').textContent = L.check;
   document.getElementById('b_refresh').textContent = L.refresh;
@@ -280,7 +325,7 @@ function lostContact(){
 function busyNote(a){ return `<div class="busy">${esc(L.running[a] || L.busy)}</div>`; }
 function errorText(m, detail){
   const text = L['tok_' + m] || (m === 'email' ? L.email_bad : typeof L[m] === 'string' ? L[m] : L.failed);
-  return [text, detail, ['busy','login_open','no_answer','already_active'].includes(m) ? '' : L.retry].filter(Boolean).join(' ');
+  return [text, detail, ['busy','login_open','no_answer','already_active','not_signed_in','signin_unclear'].includes(m) ? '' : L.retry].filter(Boolean).join(' ');
 }
 function opError(){ return op?.state === 'error' ? errorText(op.message, op.detail) : ''; }
 async function call(path, options, ms){
@@ -323,6 +368,12 @@ function appLink(slug){
   } catch(e) { /* opened on its own, or the frontend is still loading */ }
   return (old ? '/hassio/ingress/' : '/app/') + encodeURIComponent(slug);
 }
+// The two reads can straddle opening or checking the window. An earlier
+// signed-in snapshot cannot certify a pending or unsuccessful attempt.
+function pendingSignIn(s) {
+  return s?.login_active || s?.login_detected ||
+    (MSG_STEP[s?.op?.action] === 'signin' && ['running','error'].includes(s.op.state));
+}
 function browserVerified(s) { return s?.browser_session === 'signed in' && Boolean(s.browser_checked); }
 function providerVerified(s) { return s?.provider_state === 'ok' && Boolean(s.last_ok); }
 function healthStatus(s) {
@@ -334,7 +385,8 @@ function healthStatus(s) {
   if (s.browser_session === 'signed out' && s.status === 'ok' && providerVerified(s)) return ['neutral', L.health_no_spare];
   if (s.browser_session === 'signed out') return ['bad', L.health_signed_out];
   if (s.browser_session === 'signed in') {
-    if (s.status === 'ok' && browserVerified(s) && providerVerified(s)) return ['good', L.health_good];
+    if (s.status === 'ok' && browserVerified(s) && providerVerified(s))
+      return pendingSignIn(s) ? ['neutral', L.overview_signin_pending] : ['good', L.health_good];
     if (s.status === 'provider_disabled') return ['neutral', L.health_disabled];
     if (s.status === 'no_provider') return ['neutral', L.health_no_provider];
     if (s.status === 'error' || s.status === 'ma_error' ||
@@ -359,7 +411,7 @@ function renderOverview(s) {
   document.getElementById('w_title').textContent = L.overview_title;
   document.getElementById('w_sub').textContent = L.overview_sub;
   const healthy = healthStatus(s)[0] === 'good';
-  const browserOk = browserVerified(s) && !s?.login_active;
+  const browserOk = browserVerified(s) && !pendingSignIn(s);
   const providerOk = providerVerified(s) && s?.status === 'ok';
   const rows = [
     [L.s_ma, providerOk ? L.overview_ma_ok : L.overview_ma_pending, providerOk],
@@ -555,7 +607,7 @@ function updatePanelView(){
   const showWizard = Boolean(wizard) && !manualMode;
   const showOverview = setupComplete && !manualMode;
   document.getElementById('wiz').style.display = showWizard || showOverview ? 'block' : 'none';
-  for (const id of ['b_login','b_done','b_check','b_refresh']) document.getElementById(id).style.display = showWizard || showOverview ? 'none' : '';
+  for (const id of ['b_login','b_help','b_done','b_check','b_refresh']) document.getElementById(id).style.display = showWizard || showOverview ? 'none' : '';
   const mode = document.getElementById('b_mode');
   mode.style.display = wizard || setupComplete ? '' : 'none';
   mode.textContent = setupComplete ? (showOverview ? L.overview_manual : L.overview_back) : (showWizard ? L.manual : L.show_wizard);
@@ -577,6 +629,8 @@ function toggleManual(){
 }
 async function setup(a, body){
   if (!wizard || manualMode || !wizard.csrf || busyAction()) return;
+  if (a === 'finish' && (wizard.steps?.signin !== 'ok' || wizard.login_active ||
+      pendingSignIn(lastStatus) || wizMsg.signin || unavailable)) return;
   body = body || {};
   if (['start_ma','install_po','finish'].includes(a)) {
     if (!confirm(L['confirm_' + a])) return;
@@ -597,7 +651,10 @@ function esc(s){ return String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<
 function fmt(s, o){ return s.replace(/\{(\w+)\}/g, (_, k) => esc(o[k])); }
 
 function renderWizard(w){
-  const s = w.steps, order = ['ma','po','token','email','signin','active'];
+  const s = {...w.steps};
+  if (w.login_active || pendingSignIn(lastStatus) || wizMsg.signin || unavailable)
+    s.signin = s.active = 'missing';
+  const order = ['ma','po','token','email','signin','active'];
   const busy = busyAction(), off = busy ? 'disabled' : '';
   const running = k => Boolean(busy) && MSG_STEP[busy] === k;      // no tick before the result is there
   const cur = order.find(k => s[k] !== 'ok' || running(k));
@@ -625,9 +682,10 @@ function renderWizard(w){
   h += st('email', L.s_email, L.s_email_ok,
     `<p>${L.s_email_help}</p><div class="row"><input id="i_email" type="email" autocomplete="email" placeholder="name@example.com" ${off} oninput="drafts.i_email=this.value"
      onfocus="typing=true" onblur="typing=false"><button ${off} onclick="setup('save_email',{email:document.getElementById('i_email').value})">${L.save}</button></div>`);
+  const helpButton = `<button class="sec" ${off} aria-haspopup="dialog" onclick="showHelp()">${L.help_link}</button>`;
   h += st('signin', L.s_signin, L.s_signin_ok,
-    w.login_active ? `<p>${openText()}</p><p>${L.s_signin_help}</p><div class="row"><button ${off} onclick="act('login_done')">${L.done}</button></div>` :
-    `<p>${L.s_signin_help}</p><div class="row"><button ${off} onclick="setup('login')">${L.login}</button></div>`);
+    w.login_active ? `<p>${openText()}</p><p>${L.s_signin_help}</p><div class="row"><button ${off} onclick="act('login_done')">${L.done}</button>${helpButton}</div>` :
+    `<p>${L.s_signin_help}</p><div class="row"><button ${off} onclick="setup('login')">${L.login}</button>${helpButton}</div>`);
   h += st('active', L.s_active, L.s_active_ok,
     `<p>${L.s_active_help}</p><div class="row"><button ${off} onclick="setup('finish')">${L.finish}</button></div>`);
   if (h === wizHtml) return;      // leave fields and buttons alone as long as nothing changed

@@ -1,6 +1,6 @@
 # YTM Cookie Sync
 
-**Version 0.4.6** · [Changelog](ytm_cookie_sync/CHANGELOG.md)
+**Version 0.4.7** · [Changelog](ytm_cookie_sync/CHANGELOG.md)
 
 <img src="ytm_cookie_sync/logo.png" alt="YTM Cookie Sync icon: music note and cookie surrounded by sync arrows" width="160" height="160">
 
@@ -65,7 +65,7 @@ The app runs its **own Chromium browser on your Home Assistant host** – a dedi
 3. The cookies are handed over through Music Assistant's **official setup-flow API**. Music Assistant validates them with its own premium check and restores the previous values if they do not work. The app never edits Music Assistant files or databases.
 4. The app **monitors** Music Assistant: every 30 minutes (local only), about 60 s after every Music Assistant restart, and every 12 hours with one page request to YouTube.
 5. If the provider fails, Music Assistant first gets to load it again with its own stored session. If that does not help, the app re-reads its cookies and sends them – with limited retries, no loops.
-6. If Google has ended the session, the app **tells you** (sensor, notification, optionally on your phone). You open the panel, choose **Manual view** and **Start sign-in** (your e-mail is pre-filled), sign in and confirm on your phone – the app does the rest.
+6. If Google has ended the session, the app **tells you** (sensor, notification, optionally on your phone). You open the panel, choose **Manual view** and **Start sign-in** (your e-mail is pre-filled), then follow the options Google offers. Open **Sign-in help** if you cannot continue.
 
 ## What it can and cannot do
 | ✅ Can | ❌ Cannot |
@@ -94,7 +94,7 @@ The guided setup is for fresh installations; existing active users keep their cu
 2. Install/start the **YT Music PO Token Generator** only after you confirm the request.
 3. In Music Assistant as **admin**, create a long-lived access token via **Settings → Profile → Long-lived access tokens**. Enter it in the wizard and verify the displayed MA target. The integration token is insufficient.
 4. Save the e-mail address of your Premium account.
-5. Sign in in the browser panel, confirming on your phone if required. Sign-in itself does not activate the provider. On a phone the sign-in window covers the panel: tap a field, then **Keyboard**; **‹ Back** returns to the panel without ending the sign-in.
+5. The panel shows the browser running on the Home Assistant host. **Sign-in help** explains why a passkey on your phone cannot be used directly here. Only approve a Google prompt you initiated for the right account. **‹ Back** hides the mobile view. **Check** closes the window and verifies sign-in. Activation remains separate.
 6. Confirm **Activate** once you have signed into the intended account. Music Assistant validates the provider update; test mode is disabled only on success.
 7. Check that YouTube Music plays in Music Assistant.
 
@@ -111,7 +111,7 @@ Nothing to do. The sensor `sensor.ytm_cookie_sync` shows `ok`. Your phone, TV an
 Sooner or later Google may end the session (password change, security review, inactivity, …). Then:
 1. You get a notification *"YouTube Music: sign-in required"* (Home Assistant and, if configured, your phone).
 2. Open the Home Assistant app → sidebar **YTM Login** → **Manual view** → **Start sign-in**. The overview itself does not launch a browser; the sign-in page pre-fills your e-mail.
-3. Enter your password, confirm on your phone.
+3. Use only a method Google offers. If no suitable option is available, stop and open **Sign-in help**. Never put a password on the remote clipboard.
 4. The app detects the **new** cookies, finishes the sign-in by itself after ~45 s and hands them to Music Assistant. The notification disappears.
 
 If instead the **Music Assistant token** has expired or was deleted, you get one notification *"YouTube Music: new Music Assistant token needed"* with the steps to replace it.
@@ -237,7 +237,7 @@ Die App betreibt einen **eigenen Chromium-Browser auf dem Home-Assistant-Rechner
 3. Übergabe über die **offizielle Setup-Flow-Schnittstelle** von Music Assistant. MA prüft selbst (Premium) und stellt bei Fehlern den alten Stand wieder her.
 4. **Überwachung:** alle 30 min (nur lokal), ca. 60 s nach jedem Music-Assistant-Neustart, alle 12 h ein einzelner Seitenabruf bei YouTube.
 5. Bei Ausfall lädt Music Assistant den Provider zuerst mit seiner eigenen gespeicherten Sitzung neu. Hilft das nicht: Cookies neu lesen und übertragen, begrenzte Wiederholungen, keine Endlosschleifen.
-6. Hat Google die Sitzung beendet: **Meldung** (Sensor, Hinweis, optional Handy). Panel öffnen, **Manuelle Ansicht** und **Anmeldung starten** wählen, Passwort eingeben, auf dem Handy bestätigen – den Rest macht die App.
+6. Hat Google die Sitzung beendet: **Meldung** (Sensor, Hinweis, optional Handy). Panel öffnen, **Manuelle Ansicht** und **Anmeldung starten** wählen. Beachte die von Google angebotenen Methoden. Bei Problemen öffne die **Anmeldehilfe**.
 
 ## Voraussetzungen
 Home Assistant OS/Supervised (amd64 oder aarch64), die Apps **Music Assistant** (ab 2.10) und **YT Music PO Token Generator** aus dem [Music-Assistant-Repository](https://github.com/music-assistant/home-assistant-addon), ein Google-Konto mit **YouTube Premium**, ca. 600 MB Speicher.
@@ -253,7 +253,7 @@ Der neue Assistent ist für Neueinrichtungen gedacht; bestehende aktive Installa
 2. Den offiziellen **YT Music PO Token Generator** nur nach deiner Bestätigung installieren/starten.
 3. In Music Assistant als **Admin** ein Langzeit-Zugriffstoken unter **Einstellungen → Profil → Langzeit-Zugriffstoken** erstellen und in den Assistenten einfügen. Angezeigtes MA-Ziel prüfen; das Token der HA-Integration reicht nicht.
 4. E-Mail-Adresse des Premium-Kontos speichern.
-5. Im Browser anmelden, ggf. auf dem Handy bestätigen. Allein dadurch wird der Provider nicht aktiviert. Am Handy füllt das Anmeldefenster das ganze Panel: Feld antippen, dann **Tastatur**; **‹ Zurück** führt zum Panel, ohne die Anmeldung zu beenden.
+5. Das Panel zeigt den Browser auf dem Home-Assistant-Rechner. Die **Anmeldehilfe** erklärt, warum sich der Passkey deines Handys hier nicht direkt nutzen lässt. Bestätige nur eigene Google-Anfragen für das richtige Konto. **‹ Zurück** blendet das Fenster am Handy aus. **Prüfen** schließt es und prüft die Anmeldung. Die Aktivierung folgt separat.
 6. **Aktivieren** ausdrücklich bestätigen, wenn das richtige Konto angemeldet ist. Music Assistant prüft die Änderung; erst bei Erfolg wird der Testmodus ausgeschaltet.
 7. Wiedergabe in Music Assistant prüfen.
 
@@ -267,7 +267,7 @@ Die fertig eingerichtete Checkliste bleibt sichtbar. Der große Statusbalken zei
 ## Neuanmeldung, wenn Google die Sitzung beendet
 1. Meldung *„YouTube Music: neue Anmeldung nötig“* (Home Assistant, optional Handy).
 2. Home-Assistant-App → Seitenleiste **YTM Login** → **Manuelle Ansicht** → **Anmeldung starten**. Die E-Mail ist auf der Anmeldeseite vorausgefüllt; allein die Übersicht öffnet keinen Browser.
-3. Passwort eingeben, auf dem Handy bestätigen.
+3. Nutze nur eine von Google angebotene Methode. Fehlt eine passende Option, halte an und öffne die **Anmeldehilfe**. Kopiere kein Passwort in die Zwischenablage des Fernbrowsers.
 4. Die App erkennt die **neuen** Cookies, schließt nach ca. 45 s selbst ab und überträgt sie. Die Meldung verschwindet.
 
 Ist stattdessen das **Music-Assistant-Token** abgelaufen oder gelöscht, kommt einmalig die Meldung *„YouTube Music: neues Music-Assistant-Token nötig“* mit einer Anleitung.

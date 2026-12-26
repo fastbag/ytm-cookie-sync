@@ -125,8 +125,55 @@ test('an open sign-in window is never labelled as finished', async () => {
   p.data.status.login_active = p.data.setup.login_active = false;
   p.op('error', 'login_done', 'not_signed_in');
   await p.wait(2);
-  assert.match(p.step(5), /keine YouTube-Music-Anmeldung gefunden.*erneut versuchen/);
+  assert.match(p.step(5), /keine YouTube-Music-Anmeldung gefunden.*Anmeldehilfe/);
+  assert.doesNotMatch(p.step(5), /erneut versuchen/);
   assert.match(p.step(5), />Anmeldung starten</);
+});
+
+
+test('step 5 help is local, works in both languages and has no credential controls', async () => {
+  const block = html.match(/<dialog id="help"[\s\S]*?<\/dialog>/)[0];
+  assert.doesNotMatch(block, /<input|<textarea|href=|action=|<iframe/);
+  assert.doesNotMatch(source, /navigator\.(clipboard|credentials)|window\.open\(/);
+  for (const language of ['de', 'en']) {
+    const p = panel({steps:{signin:'missing'}, language});
+    let shown = 0;
+    p.element('help').showModal = () => { shown++; };
+    await settle();
+    assert.match(p.step(5), /aria-haspopup="dialog"/);
+    p.run('showHelp()');
+    assert.equal(shown, 1);
+    assert.match(p.element('help_remote').textContent, /Face ID/);
+    assert.match(p.element('help_stop').textContent, /Kopiere kein Passwort|Do not copy passwords/);
+    assert.match(p.element('help_prompt').textContent, /Falls Google|If Google/);
+    assert.equal(p.posts.length, 0);
+    assert.doesNotMatch(p.step(6), /setup\('finish'/);
+  }
+});
+
+test('step 5 stays unverified on contradictory reads and a failed check cannot activate', async () => {
+  for (const issue of ['open', 'detected', 'not_signed_in', 'signin_unclear']) {
+    const p = panel({status:{status:'ok', dry_run:false, browser_session:'signed in',
+      provider_state:'ok', browser_checked:'before', last_ok:'before'}});
+    await settle();
+    if (issue === 'open') p.data.status.login_active = true;
+    else if (issue === 'detected') p.data.status.login_detected = true;
+    else p.op('error', 'login_done', issue);
+    await p.run('load()');
+    assert.doesNotMatch(p.step(5), /^ok/);
+    assert.doesNotMatch(p.step(6), /setup\('finish'/);
+    assert.notEqual(p.health()[0], 'good');
+    if (issue === 'signin_unclear') assert.match(p.step(5), /unbestätigt/);
+    await p.run("setup('finish')");
+    assert.equal(p.posts.length, 0);
+    assert.equal(p.confirmations(), 0);
+    p.data.status.login_active = p.data.status.login_detected = false;
+    p.op('done', 'login_done');
+    await p.run('load()');
+    assert.match(p.step(5), /^ok/);
+    assert.match(p.step(6), /setup\('finish'/);
+    assert.equal(p.posts.length, 0);
+  }
 });
 
 test('no answer within two minutes unlocks the button and says so', async () => {

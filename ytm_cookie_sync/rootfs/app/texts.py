@@ -21,8 +21,9 @@ TEXTS: dict[str, dict[str, str]] = {
         "refreshing": "Renewal in progress ({reason})",
         "next_attempt": "{reason} – next renewal attempt in {wait} min",
         "login_required": "The Google session in the app browser is no longer signed in{hint}. "
-                          "Open the panel \"YTM Login\" in Home Assistant – the browser starts automatically. "
-                          "Sign in and confirm on your phone; everything else happens automatically.",
+                          "Open YTM Login in Home Assistant. Choose Manual view, then Start sign-in. "
+                          "Use Sign-in help if a passkey or paste is unavailable. "
+                          "Only approve a phone prompt you requested.",
         "login_required_title": "YouTube Music: sign-in required",
         "consent_hint": " (consent page)",
         "dry_run": "Test mode (dry_run): valid browser cookies found but NOT sent to Music Assistant "
@@ -30,13 +31,12 @@ TEXTS: dict[str, dict[str, str]] = {
         "login_mode": "Sign-in mode active – sign in to YouTube Music in the app browser",
         "login_failed_start": "Sign-in mode could not be started: {err}",
         "login_not_detected_title": "YouTube Music: sign-in not detected",
-        "login_not_detected": "No valid YouTube Music sign-in found in the app browser{hint}. Please sign in again.",
+        "login_not_detected": "No valid YouTube Music sign-in found in the app browser{hint}. See Sign-in help in YTM Login.",
         "fail_retry": "Renewal failed (attempt {n}/{max}): {msg}. Next attempt in {wait} min.",
         "fail_final": "Renewal failed {n} times: {msg}. Next attempt in 6 h.",
         "fail_final_title": "YouTube Music: automatic renewal failed",
         "internal_error": "Internal error: {err}",
-        "check_unclear": "YouTube sign-in check inconclusive. If this persists, sign in again in the "
-                         "panel \"YTM Login\"",
+        "check_unclear": "YouTube sign-in check inconclusive. Wait for the next check before taking action",
         "push_verify_failed": "Cookies sent, but the follow-up check in Music Assistant failed",
         "ma_not_ready": "Music Assistant cannot load YouTube Music, but not because of the sign-in "
                         "(PO Token Generator or YouTube not reachable). Its session was kept",
@@ -63,8 +63,9 @@ TEXTS: dict[str, dict[str, str]] = {
         "refreshing": "Erneuerung läuft ({reason})",
         "next_attempt": "{reason} – nächster Erneuerungsversuch in {wait} min",
         "login_required": "Die Google-Sitzung im App-Browser ist nicht mehr angemeldet{hint}. "
-                          "Bitte in Home Assistant das Panel „YTM Login“ öffnen – der Browser startet "
-                          "automatisch. Anmelden und auf dem Handy bestätigen; der Rest läuft von selbst.",
+                          "Öffne YTM Login in Home Assistant. Wähle „Manuelle Ansicht“, dann „Anmeldung starten“. "
+                          "Bei Problemen mit Passkey oder Einfügen öffne die Anmeldehilfe. "
+                          "Bestätige am Handy nur deine eigene Anfrage.",
         "login_required_title": "YouTube Music: neue Anmeldung nötig",
         "consent_hint": " (Einwilligungsseite)",
         "dry_run": "Testmodus (dry_run): gültige Browser-Cookies gefunden, aber NICHT an Music Assistant "
@@ -73,13 +74,12 @@ TEXTS: dict[str, dict[str, str]] = {
         "login_failed_start": "Anmeldemodus nicht startbar: {err}",
         "login_not_detected_title": "YouTube Music: Anmeldung nicht erkannt",
         "login_not_detected": "Im App-Browser ist keine gültige YouTube-Music-Anmeldung erkennbar{hint}. "
-                              "Bitte erneut anmelden.",
+                              "Öffne die Anmeldehilfe in YTM Login.",
         "fail_retry": "Erneuerung fehlgeschlagen (Versuch {n}/{max}): {msg}. Neuer Versuch in {wait} min.",
         "fail_final": "Erneuerung {n}x fehlgeschlagen: {msg}. Nächster Versuch in 6 h.",
         "fail_final_title": "YouTube Music: automatische Erneuerung fehlgeschlagen",
         "internal_error": "Interner Fehler: {err}",
-        "check_unclear": "YouTube-Anmeldeprüfung ohne eindeutiges Ergebnis. Bleibt das so, im Panel "
-                         "„YTM Login“ neu anmelden",
+        "check_unclear": "YouTube-Anmeldung unbestätigt. Warte die nächste Prüfung ab",
         "push_verify_failed": "Cookies übertragen, Nachkontrolle in Music Assistant aber nicht erfolgreich",
         "ma_not_ready": "Music Assistant kann YouTube Music nicht laden, aber nicht wegen der Anmeldung "
                         "(PO Token Generator oder YouTube nicht erreichbar). Die Sitzung blieb erhalten",
