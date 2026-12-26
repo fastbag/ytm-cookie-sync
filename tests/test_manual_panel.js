@@ -9,10 +9,10 @@ const html = process.env.YTM_PANEL_TEST_HTML || fs.readFileSync(
 const source = html.match(/<script>([\s\S]*?)<\/script>/)[1];
 
 function panel({complete = false, dry_run = true, status = 'login_required', language = 'en',
-                browser_session = 'unknown', provider_state = 'unknown', browser_checked = null, last_ok = null} = {}) {
+                browser_session = 'unknown', provider_state = 'unknown', browser_checked = null, last_ok = null, addon_version = null} = {}) {
   const elements = new Map(), posts = [], confirmations = [];
   const data = {
-    status: { status, dry_run, login_active: false, language, message:'synthetic', browser_session, provider_state, browser_checked, last_ok },
+    status: { status, dry_run, login_active: false, language, message:'synthetic', browser_session, provider_state, browser_checked, last_ok, addon_version },
     setup: { complete, csrf:'synthetic-nonce', language:'en', steps:{
       ma:'missing', po:'missing', token:'ok', email:'ok', signin:'missing', active:'missing'
     }, ma_slug:null, ma_target:'', env_error:'', job:{} },
@@ -169,6 +169,28 @@ test('a failed live status read removes stale green immediately', async () => {
   assert.equal(p.element('health').dataset.level,'neutral');
   assert.equal(p.element('health').textContent,'Status unavailable');
   assert.doesNotMatch(p.element('w_steps').innerHTML,/class="step ok"/);
+  assert.equal(p.posts.length,0);
+});
+
+test('running version is shown in German and English, never the URL or stale value', async () => {
+  const p = panel({complete:true,dry_run:false,status:'ok',language:'de', addon_version:'9.8.7',
+                   browser_session:'signed in',provider_state:'ok',browser_checked:'verified',last_ok:'verified'});
+  await p.run('load()');
+  assert.equal(p.element('health').dataset.level,'good');
+  assert.equal(p.element('installed_version').textContent,'Installierte Version: 9.8.7');
+  p.data.status.addon_version = '1.2.3'; p.data.status.language = 'en';
+  await p.run('load()');
+  assert.equal(p.element('installed_version').textContent,'Installed version: 1.2.3');
+  p.data.status.addon_version = '0.4.4b3';
+  await p.run('load()');
+  assert.equal(p.element('installed_version').textContent,'Installed version: 0.4.4b3');
+  p.data.status.addon_version = '<script>';
+  await p.run('load()');
+  assert.equal(p.element('installed_version').textContent,'Installed version: unknown');
+  p.data.status.addon_version = '1.2.3'; p.data.statusFailed = true;
+  await p.run('load()');
+  assert.equal(p.element('installed_version').textContent,'Installed version: unknown');
+  assert.equal(p.element('health').dataset.level,'neutral');
   assert.equal(p.posts.length,0);
 });
 

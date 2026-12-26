@@ -16,6 +16,8 @@ RUN apk add --no-cache \
     && adduser -D -h /home/chrome -s /sbin/nologin chrome
 
 COPY rootfs/ /
+# Carry the version manifest from this build; never infer it from the store or browser URL.
+COPY config.yaml /app/addon-config.yaml
 RUN chmod 755 /app/run.sh
 
 CMD [ "/app/run.sh" ]

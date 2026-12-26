@@ -38,6 +38,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime
+from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -75,6 +76,19 @@ MA_BAD_TOKEN = (20, 21, 23)         # MA error codes: token missing, not accepte
 MA_SETUP_FAILED = 5                 # MA error code: helper or service unreachable, not the session
 SIGNED_OUT = "browser session signed out"
 DEFAULT_MA_URL = "http://d5369777-music-assistant:8095"
+
+
+def read_build_version(manifest: Path) -> str | None:
+    """Version from the manifest baked into this running image, not /data or Supervisor."""
+    try:
+        text = manifest.read_text(encoding="utf-8")
+    except (OSError, UnicodeError):
+        return None
+    versions = re.findall(r'^version:[ \t]*"([0-9]+\.[0-9]+\.[0-9]+[A-Za-z0-9.+-]*)"[ \t]*$', text, re.MULTILINE)
+    return versions[0] if len(versions) == 1 else None
+
+
+BUILD_VERSION = read_build_version(Path(__file__).with_name("addon-config.yaml"))
 
 
 def iso_now() -> str:
@@ -1109,7 +1123,7 @@ class Service:
     def status_payload(self) -> dict:
         d = self.state.public()
         d.update(login_active=self.browser.login_active(), dry_run=self.dry_run, language=self.language,
-                 now=datetime.now(TZ).strftime(self.t("stamp")))
+                 addon_version=BUILD_VERSION, now=datetime.now(TZ).strftime(self.t("stamp")))
         return d
 
     # ---- main logic

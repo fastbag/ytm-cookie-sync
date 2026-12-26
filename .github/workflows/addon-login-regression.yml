@@ -33,14 +33,24 @@ jobs:
             -e PYTHONDONTWRITEBYTECODE=1 -e PYTHONPATH=/app \
             -v "$GITHUB_WORKSPACE/tests:/tests:ro" ytm-cookie-sync:ci \
             -m unittest discover -s /tests -v
+      - name: Verify baked running version against release manifest
+        run: |
+          set -eu
+          version="$(awk '$1 == "version:" {gsub(/"/,"",$2); print $2}' ytm_cookie_sync/config.yaml)"
+          test -n "$version"
+          docker run --rm --network none --entrypoint python3 -e PYTHONPATH=/app ytm-cookie-sync:ci \
+            -c 'import sys, ytm_sync; assert ytm_sync.BUILD_VERSION == sys.argv[1], ytm_sync.BUILD_VERSION' "$version"
       - name: Render completed status overview in actual offline Chromium
         run: |
           docker run --rm -i --network none --entrypoint python3 ytm-cookie-sync:ci - <<'PY'
-          import json, os, pwd, re, shutil, subprocess, tempfile
+          import json, os, pwd, re, shutil, subprocess, sys, tempfile
+          sys.path.insert(0, '/app')
+          from ytm_sync import BUILD_VERSION
           from pathlib import Path
           status = {"status":"ok","dry_run":False,"login_active":False,"language":"de",
                     "browser_session":"signed in","provider_state":"ok",
-                    "browser_checked":"synthetic verification","last_ok":"synthetic verification"}
+                    "browser_checked":"synthetic verification","last_ok":"synthetic verification",
+                    "addon_version":BUILD_VERSION}
           fixture = """<script>
           document.body.dataset.fixturePosts = '0';
           const statusFixture = """ + json.dumps(status) + """;
@@ -54,6 +64,8 @@ jobs:
           setTimeout(()=>{
             const bar=document.getElementById('health');
             document.body.dataset.fullWidth=String(bar.getBoundingClientRect().width===document.documentElement.clientWidth);
+            const version=document.getElementById('installed_version');
+            document.body.dataset.versionSameColor=String(getComputedStyle(version).backgroundColor===getComputedStyle(bar).backgroundColor);
           },100);
           </script>"""
           html = Path('/app/index.html').read_text().replace('<script>',fixture+'<script>',1)
@@ -76,6 +88,8 @@ jobs:
                   dom=run.stdout
                   bar=re.search(r'<div id="health"[^>]*data-level="good"[^>]*>([^<]+)</div>',dom)
                   assert bar and bar.group(1)=='Eingeloggt · Browser angemeldet · Provider OK', dom[:1000]
+                  assert f'Installierte Version: {BUILD_VERSION}</div>' in dom
+                  assert 'data-version-same-color="true"' in dom
                   assert len(re.findall(r'<div class="step ok">',dom))==6
                   assert 'data-fixture-posts="0"' in dom and 'data-full-width="true"' in dom
                   print(f'PASS: full-width verified status and six read-only steps in Chromium (window {width}px)',flush=True)

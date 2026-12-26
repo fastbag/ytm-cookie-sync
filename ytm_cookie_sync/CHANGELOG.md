@@ -1,6 +1,8 @@
 # Changelog
 
-## 0.4.4b2 (local test build, not released)
+## 0.4.4b3 (local test build, not released)
+- New: the panel shows the installed version directly below the status line, in the overview and the manual view. It comes from the running app itself, not from the store or a cached page, and reads "unknown" while the status is unavailable.
+- DE: Direkt unter dem Statusbalken steht die tatsächlich laufende Version. Ist der Status nicht abrufbar, steht dort „unbekannt“ statt einer alten Nummer.
 - Fix: a renewal that Music Assistant takes more than two minutes to check is no longer reported as failed.
 - Fix: a session that is newer in Music Assistant is no longer replaced without need. When the provider fails, or the cookies last sent are signed out, Music Assistant first loads the provider with its own stored session. The app sends its cookies only if that does not help.
 - Fix: if only the PO Token Generator or YouTube is unreachable, no cookies are sent and the message says so.

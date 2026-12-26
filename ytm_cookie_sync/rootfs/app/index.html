@@ -19,10 +19,13 @@
   #wiz h2{font-size:20px;margin:6px 0 4px;color:#fff}
   #wiz .sub{color:#999;margin-bottom:14px}
   #manual_hint{display:none;max-width:760px;margin:12px auto;padding:0 12px;color:#aaa}
-  #health{box-sizing:border-box;width:100%;padding:16px 12px;text-align:center;font-size:clamp(18px,3vw,26px);font-weight:750;line-height:1.35;background:#3c321b;color:#ffe0a0}
+  #health{box-sizing:border-box;width:100%;padding:16px 12px 4px;text-align:center;font-size:clamp(18px,3vw,26px);font-weight:750;line-height:1.35;background:#3c321b;color:#ffe0a0}
   #health[data-level="good"]{background:#176d3c;color:#f1fff5}
   #health[data-level="bad"]{background:#8c262a;color:#fff4f4}
   #health[data-level="neutral"]{background:#3c321b;color:#ffe0a0}
+  #installed_version{text-align:center;padding:0 12px 12px;font-size:15px;font-weight:600;background:#3c321b;color:#ffe0a0}
+  #health[data-level="good"] + #installed_version{background:#176d3c;color:#f1fff5}
+  #health[data-level="bad"] + #installed_version{background:#8c262a;color:#fff4f4}
   .step{display:flex;gap:12px;padding:12px 14px;margin-bottom:8px;background:#1a1a1a;border:1px solid #2a2a2a;border-radius:10px}
   .step.cur{border-color:#2a6df4}
   .ic{flex:0 0 26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;background:#333;color:#aaa}
@@ -39,6 +42,7 @@
 </head>
 <body>
 <div id="health" data-level="neutral" role="status" aria-live="polite"></div>
+<div id="installed_version" aria-live="polite"></div>
 <div id="wiz">
   <h2 id="w_title"></h2>
   <div class="sub" id="w_sub"></div>
@@ -71,6 +75,7 @@ const I18N = {
        overview_active_ok:'Live sync is active and verified.',
        overview_active_pending:'Live sync is not verified.',
        overview_manual:'Manual view', overview_back:'Show setup overview',
+       installed_version:'Installed version', version_unknown:'unknown',
        health_good:'Signed in · Browser signed in · Provider OK',
        health_token:'Music Assistant token expired or invalid · Enter a new one',
        health_no_spare:'YouTube Music works · Browser signed out',
@@ -120,6 +125,7 @@ const I18N = {
        overview_active_ok:'Aktive Synchronisierung bestätigt.',
        overview_active_pending:'Aktive Synchronisierung nicht bestätigt.',
        overview_manual:'Manuelle Ansicht', overview_back:'Einrichtungsübersicht anzeigen',
+       installed_version:'Installierte Version', version_unknown:'unbekannt',
        health_good:'Eingeloggt · Browser angemeldet · Provider OK',
        health_token:'Music-Assistant-Token abgelaufen oder ungültig · Neues eintragen',
        health_no_spare:'YouTube Music funktioniert · Browser abgemeldet',
@@ -203,6 +209,9 @@ function renderHealth(s, unavailable = false) {
   const bar = document.getElementById('health');
   bar.dataset.level = level;
   bar.textContent = message;
+  const version = !unavailable && typeof s?.addon_version === 'string' &&
+    /^[0-9]+\.[0-9]+\.[0-9]+[A-Za-z0-9.+-]*$/.test(s.addon_version) ? s.addon_version : L.version_unknown;
+  document.getElementById('installed_version').textContent = `${L.installed_version}: ${version}`;
 }
 function renderOverview(s) {
   document.getElementById('w_title').textContent = L.overview_title;

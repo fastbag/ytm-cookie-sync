@@ -1,6 +1,6 @@
 # YTM Cookie Sync
 
-**Version 0.4.2** · [Changelog](ytm_cookie_sync/CHANGELOG.md)
+**Version 0.4.4** · [Changelog](ytm_cookie_sync/CHANGELOG.md)
 
 <img src="ytm_cookie_sync/logo.png" alt="YTM Cookie Sync icon: music note and cookie surrounded by sync arrows" width="160" height="160">
 
