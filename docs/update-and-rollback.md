@@ -1,9 +1,9 @@
-# Update to 0.4.4, and the way back
+# Update to 0.4.5, and the way back
 
 *(Deutsch weiter unten)*
 
 ## What an update touches
-| | 0.4.3 → 0.4.4 |
+| | 0.4.3 → 0.4.5 |
 |---|---|
 | Options, MA token, browser profile | unchanged |
 | `state.json` | two new fields: `notice`, the message you still have to act on, and `refused_token`, a short fingerprint of an expired MA token. No cookie, token or account in them |
@@ -22,7 +22,7 @@
 | Afterwards | Why |
 |---|---|
 | The browser session is the one from the day of the backup | Signed in again since then? Then sign in once more. |
-| A newer session in Music Assistant keeps running at first | 0.4.3 replaces it with its own as soon as the provider fails for any reason, even a short one. 0.4.4 lets Music Assistant try its own session first. |
+| A newer session in Music Assistant keeps running at first | 0.4.3 replaces it with its own as soon as the provider fails for any reason, even a short one. 0.4.5 lets Music Assistant try its own session first. |
 | Do not restore Music Assistant as well | It is not part of this update, and an older backup brings back an older session. |
 
 Do not uninstall the app before you have checked that the backup exists: uninstalling can delete the browser profile.
@@ -35,21 +35,23 @@ There is nothing to move to yet. Google offers no supported way for Music Assist
 - Until the new way has proven itself, this app stays installed and can take over again.
 - Nothing is uninstalled automatically.
 
-0.4.4 has no buttons for this. **Stopping the app is no handover**: it starts again with the next boot.
+0.4.5 has no buttons for this. **Stopping the app is no handover**: it starts again with the next boot.
 
 ## How this was checked
-With made-up sessions, on Windows, the code of 0.4.3 and 0.4.4 against Music Assistant 2.11.0 and 2.11.2 test servers: update, back with the data kept, forward again, and back with the data of the backup.
+With made-up sessions, on Windows, the code of 0.4.3 and 0.4.5 against Music Assistant 2.11.0 and 2.11.2 test servers: update, back with the data kept, forward again, and back with the data of the backup.
 
-On a Home Assistant OS 18.4 test system (Supervisor 2026.12.4, Core 2026.12.3, amd64) with a made-up sign-in page and Music Assistant: update from 0.4.3 to 0.4.4 with the offered backup, then this backup restored. 0.4.3 came back with its options, data and sign-in.
+On a Home Assistant OS 18.4 test system (Supervisor 2026.12.4, Core 2026.12.3, amd64) with a made-up sign-in page and Music Assistant: update from 0.4.3 to 0.4.5 with the offered backup, then this backup restored. 0.4.3 came back with its options, data and sign-in.
 
-Not tried: real Google accounts, aarch64.
+The built images for amd64 and aarch64 were also updated from 0.4.3, taken back and updated again with the same made-up data, without Home Assistant.
+
+Not tried with 0.4.5: real Google accounts, Home Assistant on an aarch64 device.
 
 ---
 
-# Update auf 0.4.4 und der Weg zurück
+# Update auf 0.4.5 und der Weg zurück
 
 ## Was ein Update berührt
-| | 0.4.3 → 0.4.4 |
+| | 0.4.3 → 0.4.5 |
 |---|---|
 | Optionen, MA-Token, Browserprofil | unverändert |
 | `state.json` | zwei neue Felder: `notice`, die noch offene Meldung an dich, und `refused_token`, ein kurzer Fingerabdruck eines abgelaufenen MA-Tokens. Ohne Cookie, Token oder Konto |
@@ -68,7 +70,7 @@ Not tried: real Google accounts, aarch64.
 | Danach | Grund |
 |---|---|
 | Die Browser-Sitzung ist die vom Tag der Sicherung | Seitdem neu angemeldet? Dann noch einmal anmelden. |
-| Eine neuere Sitzung in Music Assistant läuft zunächst weiter | 0.4.3 ersetzt sie durch die eigene, sobald der Provider aus irgendeinem Grund ausfällt, auch nur kurz. 0.4.4 lässt Music Assistant zuerst die eigene Sitzung versuchen. |
+| Eine neuere Sitzung in Music Assistant läuft zunächst weiter | 0.4.3 ersetzt sie durch die eigene, sobald der Provider aus irgendeinem Grund ausfällt, auch nur kurz. 0.4.5 lässt Music Assistant zuerst die eigene Sitzung versuchen. |
 | Music Assistant nicht mit wiederherstellen | Es gehört nicht zu diesem Update, und eine ältere Sicherung bringt eine ältere Sitzung zurück. |
 
 Die App nicht deinstallieren, bevor du geprüft hast, dass die Sicherung vorhanden ist: Dabei kann das Browserprofil gelöscht werden.
@@ -81,11 +83,13 @@ Dafür gibt es noch kein Ziel. Google bietet keinen unterstützten Weg, über de
 - Bis sich der neue Weg bewährt hat, bleibt diese App installiert und kann wieder übernehmen.
 - Nichts wird automatisch deinstalliert.
 
-0.4.4 hat dafür keine Schaltflächen. **Die App zu stoppen ist keine Übergabe**: Beim nächsten Neustart läuft sie wieder.
+0.4.5 hat dafür keine Schaltflächen. **Die App zu stoppen ist keine Übergabe**: Beim nächsten Neustart läuft sie wieder.
 
 ## Wie das geprüft wurde
-Mit erfundenen Sitzungen unter Windows, der Code von 0.4.3 und 0.4.4 gegen Testserver mit Music Assistant 2.11.0 und 2.11.2: Update, zurück mit behaltenen Daten, wieder vorwärts, und zurück mit den Daten der Sicherung.
+Mit erfundenen Sitzungen unter Windows, der Code von 0.4.3 und 0.4.5 gegen Testserver mit Music Assistant 2.11.0 und 2.11.2: Update, zurück mit behaltenen Daten, wieder vorwärts, und zurück mit den Daten der Sicherung.
 
-Auf einem Testsystem mit Home Assistant OS 18.4 (Supervisor 2026.12.4, Core 2026.12.3, amd64), erfundener Anmeldeseite und erfundenem Music Assistant: Update von 0.4.3 auf 0.4.4 mit der angebotenen Sicherung, danach diese Sicherung wiederhergestellt. 0.4.3 lief wieder mit Optionen, Daten und Anmeldung.
+Auf einem Testsystem mit Home Assistant OS 18.4 (Supervisor 2026.12.4, Core 2026.12.3, amd64), erfundener Anmeldeseite und erfundenem Music Assistant: Update von 0.4.3 auf 0.4.5 mit der angebotenen Sicherung, danach diese Sicherung wiederhergestellt. 0.4.3 lief wieder mit Optionen, Daten und Anmeldung.
 
-Nicht ausprobiert: echte Google-Konten, aarch64.
+Die fertigen Images für amd64 und aarch64 wurden außerdem ohne Home Assistant mit denselben erfundenen Daten von 0.4.3 aktualisiert, zurückgesetzt und erneut aktualisiert.
+
+Mit 0.4.5 nicht ausprobiert: echte Google-Konten, Home Assistant auf einem aarch64-Gerät.

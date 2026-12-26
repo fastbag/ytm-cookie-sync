@@ -6,26 +6,38 @@ on:
       - codex/ytm-041-wizard
       - codex/ytm-042-status
       - claude/ytm-043-cache
-      - claude/ytm-044-release
+      - claude/ytm-045-release
 
 permissions:
   contents: read
 
 jobs:
-  addon-amd64:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
+  addon:
+    name: ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    env:
+      ARCH: ${{ matrix.arch }}
     steps:
       - name: Check out the draft branch
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+          fetch-depth: 0
       - name: Test manual setup and legacy controls in actual panel JavaScript
         run: node --test tests/test_manual_panel.js tests/test_feedback_panel.js
-      - name: Build the unchanged Home Assistant add-on image for amd64
+      - name: Build the unchanged Home Assistant add-on image
         run: |
           set -eu
-          base="$(awk '$1 == "amd64:" {gsub(/"/,"",$2); print $2}' ytm_cookie_sync/build.yaml)"
+          base="$(awk -v key="$ARCH:" '$1 == key {gsub(/"/,"",$2); print $2}' ytm_cookie_sync/build.yaml)"
           test -n "$base"
           docker build --build-arg "BUILD_FROM=$base" -t ytm-cookie-sync:ci ytm_cookie_sync
       - name: Test committed Python code inside the built add-on
@@ -41,6 +53,16 @@ jobs:
           test -n "$version"
           docker run --rm --network none --entrypoint python3 -e PYTHONPATH=/app ytm-cookie-sync:ci \
             -c 'import sys, ytm_sync; assert ytm_sync.BUILD_VERSION == sys.argv[1], ytm_sync.BUILD_VERSION' "$version"
+      - name: Update from 0.4.3 and back with the same data
+        run: |
+          set -eu
+          mkdir "$RUNNER_TEMP/old"
+          git archive 6660b3df60cced315abb53d2193881dcca2e982c ytm_cookie_sync | tar -x -C "$RUNNER_TEMP/old"
+          base="$(awk -v key="$ARCH:" '$1 == key {gsub(/"/,"",$2); print $2}' "$RUNNER_TEMP/old/ytm_cookie_sync/build.yaml")"
+          test -n "$base"
+          docker build --build-arg "BUILD_FROM=$base" -t ytm-cookie-sync:old "$RUNNER_TEMP/old/ytm_cookie_sync"
+          version="$(awk '$1 == "version:" {gsub(/"/,"",$2); print $2}' ytm_cookie_sync/config.yaml)"
+          bash tests/image_update.sh ytm-cookie-sync:old 0.4.3 ytm-cookie-sync:ci "$version"
       - name: Render completed status overview in actual offline Chromium
         run: |
           docker run --rm -i --network none --entrypoint python3 ytm-cookie-sync:ci - <<'PY'

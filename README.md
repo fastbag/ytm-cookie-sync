@@ -1,6 +1,6 @@
 # YTM Cookie Sync
 
-**Version 0.4.5b1** · [Changelog](ytm_cookie_sync/CHANGELOG.md)
+**Version 0.4.5** · [Changelog](ytm_cookie_sync/CHANGELOG.md)
 
 <img src="ytm_cookie_sync/logo.png" alt="YTM Cookie Sync icon: music note and cookie surrounded by sync arrows" width="160" height="160">
 
@@ -119,7 +119,7 @@ If instead the **Music Assistant token** has expired or was deleted, you get one
 Phone notifications contain **no link** on purpose: the iOS companion app did not reliably open app pages from notifications.
 
 ## Update and rollback
-See [Update to 0.4.4, and the way back](docs/update-and-rollback.md) (English and German).
+See [Update to 0.4.5, and the way back](docs/update-and-rollback.md) (English and German).
 
 ## Options
 | Option | Default | Meaning |
@@ -273,7 +273,7 @@ Die fertig eingerichtete Checkliste bleibt sichtbar. Der große Statusbalken zei
 Ist stattdessen das **Music-Assistant-Token** abgelaufen oder gelöscht, kommt einmalig die Meldung *„YouTube Music: neues Music-Assistant-Token nötig“* mit einer Anleitung.
 
 ## Update und Rollback
-Siehe [Update auf 0.4.4 und der Weg zurück](docs/update-and-rollback.md#update-auf-044-und-der-weg-zurück).
+Siehe [Update auf 0.4.5 und der Weg zurück](docs/update-and-rollback.md#update-auf-045-und-der-weg-zurück).
 
 ## Sicherheit
 Kein Google-Passwort in der App, keine automatische Google-Anmeldung, keine Umgehung von 2FA/CAPTCHA. Wer das Passwort im Passwortmanager des App-Browsers speichert: Es liegt dann nur schwach verschlüsselt im Datenordner der App (und in HA-Sicherungen). Das Browserprofil enthält eine gültige Google-Sitzung – Sicherungen verschlüsselt halten. Protokolle enthalten nie Cookie-Werte oder Tokens. Panel nur für Admins, nur über Ingress erreichbar.

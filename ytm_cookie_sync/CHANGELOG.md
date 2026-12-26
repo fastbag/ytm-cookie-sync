@@ -1,17 +1,19 @@
 # Changelog
 
-## 0.4.5b1
-Local test build, not released.
+## 0.4.5
+Includes everything listed under 0.4.4, which was not released on its own.
 - New: every step in YTM Login shows at once, with a spinner, that it is running, and stays locked until the app reports success or an error. An error names the reason and offers another try. This also works after reloading the page and in a second window.
 - Fix: double clicks no longer start anything twice. The app itself refuses a second start while the first one runs.
 - Fix: **Open Music Assistant** led to "404: Not Found" on current Home Assistant versions, which open apps under `/app/`. Older versions still get their address.
 - Fix: a sign-in window that has just been opened is no longer labelled "Sign-in finished". The button now reads "I have signed in – check now", and the panel says when it has detected the sign-in.
 - Fix: the status bar turns green only after the activation is confirmed and saved. Installing counts as done only once the app runs.
 - Fix: typed values stay in place when saving fails.
+- Checked on an isolated Home Assistant (amd64) with synthetic accounts: update from 0.4.3 and rollback to 0.4.3. The images for amd64 and aarch64 are built and tested on both architectures.
 - DE: Jeder Schritt in YTM Login zeigt sofort mit Spinner, dass er läuft, und bleibt bis zum Erfolg oder Fehler gesperrt. Doppelklicks lösen nichts mehr doppelt aus. Fehler nennen den Grund, danach ist ein neuer Versuch möglich.
 - DE: **Music Assistant öffnen** führt nicht mehr zu „404: Not Found“. Ein gerade geöffnetes Anmeldefenster heißt nicht mehr „Anmeldung abgeschlossen“, und Grün erscheint erst nach bestätigter und gespeicherter Aktivierung.
 
 ## 0.4.4
+Not released on its own, part of 0.4.5.
 - New: when Music Assistant no longer accepts the app's token, you get one notification with the steps to replace it, and the panel says so. Before, only the sensor showed `ma_error`, and an expired session went unnoticed as well.
 - New: the panel shows the installed version directly below the status line. It comes from the running app itself, not from the store or a cached page, and reads "unknown" while the status is unavailable.
 - New: if Music Assistant works but the app's own browser is signed out, the status says so without raising an alarm.
@@ -22,7 +24,6 @@ Local test build, not released.
 - Fix: if only the PO Token Generator or YouTube is unreachable, no cookies are sent and the message says so.
 - Fix: test mode no longer asks YouTube in the background.
 - Options, stored data and the sign-in are kept. Create the backup Home Assistant offers with the update: to go back to 0.4.3, restore this app from it (needs an internet connection).
-- Checked on an isolated Home Assistant (amd64) with synthetic accounts: update from 0.4.3 and rollback to 0.4.3.
 - DE: Ist das Music-Assistant-Token abgelaufen oder gelöscht, kommt einmalig eine Meldung mit Anleitung, und das Panel zeigt es an.
 - DE: Direkt unter dem Statusbalken steht die tatsächlich laufende Version. Ist der Status nicht abrufbar, steht dort „unbekannt“ statt einer alten Nummer.
 - DE: „Neue Anmeldung nötig“ bleibt mit Anleitung stehen, bis die Anmeldung erledigt ist, übersteht einen Neustart von Home Assistant und verschwindet danach auch vom Handy.
