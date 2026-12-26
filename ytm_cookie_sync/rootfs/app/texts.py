@@ -4,6 +4,8 @@ from __future__ import annotations
 TEXTS: dict[str, dict[str, str]] = {
     "en": {
         "ok": "YouTube Music in Music Assistant is working",
+        "ok_no_spare": "YouTube Music in Music Assistant is working. The app's own browser session is signed "
+                       "out, so if Music Assistant loses its session, a new sign-in is needed",
         "ok_refreshed": "Cookies renewed and confirmed by Music Assistant",
         "no_provider": "No YouTube Music provider in Music Assistant yet – open the panel \"YTM Login\" "
                        "and finish the setup",
@@ -28,7 +30,8 @@ TEXTS: dict[str, dict[str, str]] = {
         "fail_final": "Renewal failed {n} times: {msg}. Next attempt in 6 h.",
         "fail_final_title": "YouTube Music: automatic renewal failed",
         "internal_error": "Internal error: {err}",
-        "check_unclear": "YouTube sign-in check inconclusive (unreachable or consent page)",
+        "check_unclear": "YouTube sign-in check inconclusive. If this persists, sign in again in the "
+                         "panel \"YTM Login\"",
         "push_verify_failed": "Cookies sent, but the follow-up check in Music Assistant failed",
         "ma_not_ready": "Music Assistant cannot load YouTube Music, but not because of the sign-in "
                         "(PO Token Generator or YouTube not reachable). Its session was kept",
@@ -37,6 +40,8 @@ TEXTS: dict[str, dict[str, str]] = {
     },
     "de": {
         "ok": "YouTube Music in Music Assistant funktioniert",
+        "ok_no_spare": "YouTube Music in Music Assistant funktioniert. Der App-Browser ist abgemeldet: "
+                       "Verliert Music Assistant seine Sitzung, ist eine neue Anmeldung nötig",
         "ok_refreshed": "Cookies erneuert und von Music Assistant bestätigt",
         "no_provider": "In Music Assistant ist noch kein YouTube-Music-Provider eingerichtet – "
                        "Panel „YTM Login“ öffnen und die Einrichtung abschließen",
@@ -62,7 +67,8 @@ TEXTS: dict[str, dict[str, str]] = {
         "fail_final": "Erneuerung {n}x fehlgeschlagen: {msg}. Nächster Versuch in 6 h.",
         "fail_final_title": "YouTube Music: automatische Erneuerung fehlgeschlagen",
         "internal_error": "Interner Fehler: {err}",
-        "check_unclear": "YouTube-Anmeldeprüfung ohne eindeutiges Ergebnis (nicht erreichbar oder Einwilligungsseite)",
+        "check_unclear": "YouTube-Anmeldeprüfung ohne eindeutiges Ergebnis. Bleibt das so, im Panel "
+                         "„YTM Login“ neu anmelden",
         "push_verify_failed": "Cookies übertragen, Nachkontrolle in Music Assistant aber nicht erfolgreich",
         "ma_not_ready": "Music Assistant kann YouTube Music nicht laden, aber nicht wegen der Anmeldung "
                         "(PO Token Generator oder YouTube nicht erreichbar). Die Sitzung blieb erhalten",

@@ -125,6 +125,14 @@ test('signed-out overview is red, passive poll never opens the browser', async (
   assert.equal(p.posts.length,1);
   assert.match(p.posts[0].url,/\/api\/login$/);
 });
+test('signed-out browser is not red while Music Assistant runs on its own session', async () => {
+  const p = panel({complete:true,dry_run:false,status:'ok',language:'de',browser_session:'signed out',
+                   provider_state:'ok',last_ok:'verified'});
+  await p.run('load()');
+  assert.equal(p.element('health').dataset.level,'neutral');
+  assert.equal(p.element('health').textContent,'YouTube Music funktioniert · Browser abgemeldet');
+  assert.equal(p.posts.length,0);
+});
 test('unknown, test mode, verifying and missing timestamps never falsely turn green', async () => {
   const cases = [
     {dry_run:true,status:'ok',browser_session:'signed in',provider_state:'ok',browser_checked:'verified',last_ok:'verified'},

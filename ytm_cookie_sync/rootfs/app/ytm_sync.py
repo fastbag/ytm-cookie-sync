@@ -67,10 +67,12 @@ NEEDED_COOKIES = ("__Secure-3PAPISID", "SAPISID", "LOGIN_INFO")
 MIN_BROWSER_INTERVAL = 30 * 60      # at most one cookie check every 30 min
 LOGIN_TIMEOUT = 30 * 60             # sign-in mode ends after 30 min at the latest
 LOGIN_REQUIRED_RECHECK = 24 * 3600  # signed-out session: check only once a day
+NOTICE_TRIES = 8                    # 1, 2, 4 ... min apart: outlasts a Home Assistant restart
 BACKOFF = (5 * 60, 15 * 60, 45 * 60, 90 * 60)
 MA_LOAD_TIMEOUT = 330               # Music Assistant gives one provider load up to 300 s
 MA_FLOW_TIMEOUT = 660               # a refused session is followed by a second load
 MA_SETUP_FAILED = 5                 # MA error code: helper or service unreachable, not the session
+SIGNED_OUT = "browser session signed out"
 DEFAULT_MA_URL = "http://d5369777-music-assistant:8095"
 
 
@@ -135,6 +137,7 @@ class State:
             "retries": 0,
             "next_attempt_ts": 0,
             "last_browser_ts": 0,
+            "notice": None,  # message the user should still act on, see Service.announce
         }
         if os.path.exists(STATE_FILE):
             try:
@@ -179,9 +182,10 @@ class HomeAssistant:
             log.warning("No SUPERVISOR_TOKEN – sensor and notifications in Home Assistant unavailable")
         self.notify_service = (notify_service or "").strip()
 
-    def _call(self, method: str, path: str, body: dict | None = None) -> None:
+    def _call(self, method: str, path: str, body: dict | None = None) -> bool:
+        """True if Home Assistant accepted the call."""
         if not self.token:
-            return
+            return False
         req = urllib.request.Request(
             f"http://supervisor/core/api/{path}",
             data=json.dumps(body or {}).encode(),
@@ -191,8 +195,10 @@ class HomeAssistant:
         try:
             with urllib.request.build_opener(urllib.request.ProxyHandler({}), sv.NoRedirect()).open(req, timeout=15) as resp:
                 resp.read()
+            return True
         except (urllib.error.URLError, OSError) as err:
             log.warning("Home Assistant call %s failed: %s", path, err)
+            return False
 
     def set_sensor(self, state: State) -> None:
         d = state.public()
@@ -222,20 +228,28 @@ class HomeAssistant:
         except (urllib.error.URLError, OSError):
             return False  # Home Assistant not reachable right now – try again later
 
-    def notify(self, title: str, message: str) -> None:
-        stamp = datetime.now(TZ).strftime(self.t("stamp"))
-        self._call("POST", "services/persistent_notification/create",
-                   {"notification_id": "ytm_cookie_sync", "title": title, "message": f"**{stamp}**\n\n{message}"})
-        if self.notify_service:
-            svc = self.notify_service.replace("notify.", "", 1)
+    def notify(self, title: str, message: str, stamp: str, targets: list[str]) -> list[str]:
+        """Show a message on the targets "panel" and "phone". Returns those that did not take it."""
+        failed = []
+        if "panel" in targets and not self._call("POST", "services/persistent_notification/create", {
+                "notification_id": "ytm_cookie_sync", "title": title, "message": f"**{stamp}**\n\n{message}"}):
+            failed.append("panel")
+        if "phone" in targets and self.notify_service:
             # No deep link on purpose: the iOS companion app does not reliably open app/ingress
             # pages from notifications. The message points to the sidebar instead.
-            self._call("POST", f"services/notify/{svc}", {
-                "title": title, "message": f"{stamp}: {message}{self.t('notify_suffix')}",
-                "data": {"tag": "ytm_cookie_sync"}})
+            if not self._phone(title=title, message=f"{stamp}: {message}{self.t('notify_suffix')}"):
+                failed.append("phone")
+        return failed
 
-    def dismiss(self) -> None:
+    def _phone(self, **body) -> bool:
+        svc = self.notify_service.replace("notify.", "", 1)
+        return self._call("POST", f"services/notify/{svc}", {**body, "data": {"tag": "ytm_cookie_sync"}})
+
+    def dismiss(self, phone: bool = False) -> None:
         self._call("POST", "services/persistent_notification/dismiss", {"notification_id": "ytm_cookie_sync"})
+        # Only the companion apps know this command; any other service would send it as text.
+        if phone and self.notify_service.replace("notify.", "", 1).startswith("mobile_app_"):
+            self._phone(message="clear_notification")
 
 
 # --------------------------------------------------------------------------- Music Assistant
@@ -609,12 +623,12 @@ def deep_check(cookie: str, ua: str, lang: str = "en-US") -> bool | None:
     try:
         with urllib.request.build_opener(urllib.request.ProxyHandler({}), sv.NoRedirect()).open(req, timeout=30) as resp:
             body = resp.read(3_000_000).decode("utf-8", errors="replace")
-            final_url = resp.geturl()
+    except urllib.error.HTTPError as err:  # redirects are not followed and end up here, too
+        host = urllib.parse.urlsplit(err.headers.get("Location") or "").hostname
+        log.warning("Deep check: YouTube answered %d%s – inconclusive", err.code, f" (redirect to {host})" if host else "")
+        return None
     except (urllib.error.URLError, OSError) as err:
         log.warning("Deep check: YouTube unreachable (%s)", err)
-        return None
-    if "consent.youtube.com" in final_url:
-        log.warning("Deep check: redirected to the consent page (SOCS missing) – inconclusive")
         return None
     if '"LOGGED_IN":true' in body:
         return True
@@ -1055,9 +1069,38 @@ class Service:
             level = logging.INFO if status in ("ok", "dry_run", "login_mode", "refreshing") else logging.WARNING
             log.log(level, "Status %s: %s", status, message)
         if notify:
-            self.ha.notify(notify, message)
+            self.announce(status, notify, message)
         elif status == "ok":
-            self.ha.dismiss()
+            self._settle_notice()
+
+    def announce(self, kind: str, title: str, message: str) -> None:
+        """Tell the user, and keep trying until Home Assistant took the message."""
+        self.state["notice"] = {"kind": kind, "title": title, "message": message,
+                                "stamp": datetime.now(TZ).strftime(self.t("stamp")),
+                                "open": ["panel", "phone"], "tries": 0, "next_ts": 0}
+        self._deliver_notice()
+
+    def _deliver_notice(self) -> None:
+        notice = self.state["notice"]
+        if not notice or not notice["open"] or time.time() < notice["next_ts"]:
+            return
+        notice["open"] = self.ha.notify(notice["title"], notice["message"], notice["stamp"], notice["open"])
+        notice["tries"] += 1
+        notice["next_ts"] = time.time() + 60 * 2 ** (notice["tries"] - 1)
+        if notice["open"] and notice["tries"] >= NOTICE_TRIES:
+            log.warning("Notification not delivered (%s) – giving up", ", ".join(notice["open"]))
+            notice["open"] = []
+        self.state.save()
+
+    def _settle_notice(self) -> None:
+        """Withdraw the message, unless it is about a failed sign-in that is still missing."""
+        notice = self.state["notice"]
+        if notice and notice["kind"] == "login_not_detected" and self.state["browser_session"] == "signed out":
+            return
+        self.ha.dismiss(phone=bool(notice))
+        if notice:
+            self.state["notice"] = None
+            self.state.save()
 
     def status_payload(self) -> dict:
         d = self.state.public()
@@ -1070,6 +1113,22 @@ class Service:
     def _healthy(st: dict) -> bool:
         return bool(st.get("exists") and st["enabled"] and st["loaded"] and st["available"]
                     and not st["last_error"])
+
+    def _ok_text(self) -> str:
+        return self.t("ok_no_spare" if self.state["browser_session"] == "signed out" else "ok")
+
+    def _check_own_session(self) -> None:
+        """Music Assistant runs on a session of its own: would ours still be there to help?"""
+        try:
+            exp = self.browser.export_cookies()
+        except (BrowserError, OSError) as err:
+            log.info("Deep check: own browser session not readable (%s)", err)
+            return
+        if exp["complete"] and exp["check_failed"]:
+            return
+        self.state["browser_checked"] = iso_now()
+        self.state["browser_session"] = "signed in" if exp["logged_in"] and exp["complete"] else "signed out"
+        log.info("Deep check: own browser session %s", self.state["browser_session"])
 
     def check(self, force_refresh: bool = False) -> None:
         self.state["last_check"] = iso_now()
@@ -1106,7 +1165,11 @@ class Service:
             reason = f"provider error: {st['last_error'] or 'not loaded/available'}"
         elif self.deep_hours and not self.dry_run and self._deep_due():
             self.state["last_deep_check"] = iso_now()
-            res = deep_check(self.state["pushed_cookie"], self.browser.ua, self.browser.lang)
+            res = None
+            if self.state["pushed_cookie"]:
+                res = deep_check(self.state["pushed_cookie"], self.browser.ua, self.browser.lang)
+            else:
+                self._check_own_session()
             if res is False:
                 reason = "deep check: the cookies last sent are no longer signed in"
             elif res is True:
@@ -1114,13 +1177,13 @@ class Service:
         if reason is None:
             self.state["retries"] = 0
             self.state["last_ok"] = iso_now()
-            self.set_status("ok", self.t("ok"))
+            self.set_status("ok", self._ok_text())
             return
         self.refresh(instance_id=inst, reason=reason, manual=force_refresh)
 
     def _deep_due(self) -> bool:
-        if not self.state["pushed_cookie"]:
-            return False
+        if not self.state["pushed_cookie"] and self.state["browser_session"] == "unknown":
+            return False  # never signed in here, nothing to check
         last = self.state["last_deep_check"]
         if not last:
             return True
@@ -1130,6 +1193,10 @@ class Service:
         now = time.time()
         if not manual:
             if now < (self.state["next_attempt_ts"] or 0):
+                if self.state["last_refresh_result"] == SIGNED_OUT:
+                    # nothing to wait for: only the user can help, so keep saying that
+                    self.set_status("login_required", self.t("login_required", hint=""))
+                    return
                 wait = int(((self.state["next_attempt_ts"] or 0) - now) / 60)
                 self.set_status(self.state["status"] if self.state["status"] != "ok" else "error",
                                 self.t("next_attempt", reason=reason, wait=wait))
@@ -1139,7 +1206,8 @@ class Service:
             if instance_id and not self.dry_run and self._settled_by_ma(instance_id, reason):
                 return
         log.info("Renewal started: %s", reason)
-        self.set_status("refreshing", self.t("refreshing", reason=reason))
+        if manual or self.state["status"] != "login_required":  # no flapping on the daily retry
+            self.set_status("refreshing", self.t("refreshing", reason=reason))
         self.state["last_browser_ts"] = now
         self.state["last_refresh"] = iso_now()
         try:
@@ -1154,7 +1222,7 @@ class Service:
         if not exp["logged_in"] or not exp["complete"]:
             self.state["browser_session"] = "signed out"
             self.state["next_attempt_ts"] = now + LOGIN_REQUIRED_RECHECK
-            self.state["last_refresh_result"] = "browser session signed out"
+            self.state["last_refresh_result"] = SIGNED_OUT
             hint = self.t("consent_hint") if exp["consent"] else ""
             self.set_status("login_required", self.t("login_required", hint=hint),
                             notify=self.t("login_required_title"))
@@ -1199,7 +1267,8 @@ class Service:
         itself, and the user may have signed in there. Loading the provider checks it.
         """
         log.info("Music Assistant checks its own session first: %s", reason)
-        self.set_status("refreshing", self.t("refreshing", reason=reason))
+        if self.state["status"] != "login_required":
+            self.set_status("refreshing", self.t("refreshing", reason=reason))
         self.state["last_browser_ts"] = time.time()
         try:
             self.ma.reload(instance_id)
@@ -1219,7 +1288,7 @@ class Service:
             self.state["retries"] = 0
             self.state["next_attempt_ts"] = 0
             self.state["last_ok"] = iso_now()
-            self.set_status("ok", self.t("ok"))
+            self.set_status("ok", self._ok_text())
             return True
         if st.get("setup_failed"):
             self._fail(self.t("ma_not_ready"))
@@ -1306,10 +1375,11 @@ class Service:
         self.state["last_browser_ts"] = time.time()
         if self.state["browser_session"] == "signed in":
             self.state["next_attempt_ts"] = 0
-            self.ha.dismiss()
+            self._settle_notice()
         else:
             hint = self.t("consent_hint") if exp["consent"] else ""
-            self.ha.notify(self.t("login_not_detected_title"), self.t("login_not_detected", hint=hint))
+            self.announce("login_not_detected", self.t("login_not_detected_title"),
+                          self.t("login_not_detected", hint=hint))
         self.state.save()
         self.ha.set_sensor(self.state)
         return exp
@@ -1348,6 +1418,9 @@ class Service:
             if self.ha.sensor_missing():
                 log.info("Sensor missing in Home Assistant (restart?) – publishing it again")
                 self.ha.set_sensor(self.state)
+                notice = self.state["notice"]
+                if notice:  # Home Assistant does not keep its notifications over a restart
+                    notice.update(open=["panel", *(t for t in notice["open"] if t != "panel")], tries=0, next_ts=0)
         if not cmd and self.auto_finish and self.browser.login_active():
             complete, fp = Browser.peek_signin()
             if complete and fp != self.login_baseline:
@@ -1385,6 +1458,7 @@ class Service:
                 break
             try:
                 cmd, next_check = self._tick(cmd, next_check)
+                self._deliver_notice()
                 if cmd:
                     self.handle(cmd)
                 elif time.time() >= next_check and not self.browser.login_active():

@@ -72,6 +72,7 @@ const I18N = {
        overview_active_pending:'Live sync is not verified.',
        overview_manual:'Manual view', overview_back:'Show setup overview',
        health_good:'Signed in · Browser signed in · Provider OK',
+       health_no_spare:'YouTube Music works · Browser signed out',
        health_signed_out:'Signed out · Browser signed out',
        health_signin_required:'Sign-in required · Browser status not verified',
        health_provider_error:'Provider error · Browser signed in · Provider not OK',
@@ -119,6 +120,7 @@ const I18N = {
        overview_active_pending:'Aktive Synchronisierung nicht bestätigt.',
        overview_manual:'Manuelle Ansicht', overview_back:'Einrichtungsübersicht anzeigen',
        health_good:'Eingeloggt · Browser angemeldet · Provider OK',
+       health_no_spare:'YouTube Music funktioniert · Browser abgemeldet',
        health_signed_out:'Nicht eingeloggt · Browser abgemeldet',
        health_signin_required:'Anmeldung erforderlich · Browserstatus nicht bestätigt',
        health_provider_error:'Providerfehler · Browser angemeldet · Provider nicht OK',
@@ -179,6 +181,7 @@ function healthStatus(s) {
   if (s.dry_run !== false) return ['neutral', s.dry_run === true ? L.health_dry : L.health_unknown];
   if (s.login_active || s.status === 'login_mode') return ['neutral', L.health_login];
   if (s.status === 'refreshing' || s.status === 'start') return ['neutral', L.health_checking];
+  if (s.browser_session === 'signed out' && s.status === 'ok' && providerVerified(s)) return ['neutral', L.health_no_spare];
   if (s.browser_session === 'signed out') return ['bad', L.health_signed_out];
   if (s.browser_session === 'signed in') {
     if (s.status === 'ok' && browserVerified(s) && providerVerified(s)) return ['good', L.health_good];
