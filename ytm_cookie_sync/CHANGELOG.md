@@ -1,9 +1,9 @@
 # Changelog
 
 ## 0.4.7
-- Local candidate. **Sign-in help** in step 5, manual view and the remote window explains phone passkeys, unavailable paste and optional Google prompts. **Check** closes the window for verification. A pending or failed attempt cannot use a previous success to unlock activation.
+- **Sign-in help** in step 5, manual view and the remote window explains phone passkeys, unavailable paste and optional Google prompts. **Check** closes the window for verification. A pending or failed attempt cannot use a previous success to unlock activation.
 - No native Google sign-in or clipboard transfer added. No changes to stored data or permissions. Reopen the panel after updating. Keep an encrypted backup of 0.4.6 for rollback.
-- DE: Lokaler Teststand. **Anmeldehilfe** in Schritt 5, manueller Ansicht und Fernfenster erklärt Passkeys, fehlendes Einfügen und mögliche Google-Bestätigungen. **Prüfen** schließt das Fenster und startet die Prüfung. Ein offener oder fehlgeschlagener Versuch gibt die Aktivierung auch bei veraltetem Erfolgsstatus nicht frei.
+- DE: **Anmeldehilfe** in Schritt 5, manueller Ansicht und Fernfenster erklärt Passkeys, fehlendes Einfügen und mögliche Google-Bestätigungen. **Prüfen** schließt das Fenster und startet die Prüfung. Ein offener oder fehlgeschlagener Versuch gibt die Aktivierung auch bei veraltetem Erfolgsstatus nicht frei.
 - DE: Keine native Google-Anmeldung, keine neue Zwischenablagefunktion. Gespeicherte Daten und Rechte bleiben unverändert. Panel nach dem Update neu öffnen. Für die Rückkehr eine verschlüsselte Sicherung von 0.4.6 aufheben.
 
 ## 0.4.6

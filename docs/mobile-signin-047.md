@@ -1,6 +1,6 @@
 # 0.4.7 · Schritt 5 auf dem Handy
 
-Lokaler, unveröffentlichter Teststand vom 26.12.2026 auf [v0.4.6](https://github.com/fastbag/ytm-cookie-sync/commit/4fbeba7d49c0c7955bc973117200925ff8765704). Die Änderungen betreffen das Panel, die Anmeldehinweise, die Version und die Tests. Die Anmeldetechnik, gespeicherte Optionen und Rechte bleiben unverändert.
+Lokale Prüfungen vom 26.12.2026 auf Basis von [v0.4.6](https://github.com/fastbag/ytm-cookie-sync/commit/4fbeba7d49c0c7955bc973117200925ff8765704). Die Änderungen betreffen das Panel, die Anmeldehinweise, die Version und die Tests. Die Anmeldetechnik, gespeicherte Optionen und Rechte bleiben unverändert.
 
 ## Was bei Schritt 5 passiert
 
@@ -47,4 +47,4 @@ node tests/mobile/signin-help.cjs webkit
 python -B tests/mobile/panel_roundtrip.py
 ```
 
-Der letzte Test benötigt ausschließlich lokale Loopback-Ports. Für spätere freigegebene Image-Tests gilt die [Anleitung zu Update und Rückkehr](update-and-rollback.md).
+Der letzte Test benötigt ausschließlich lokale Loopback-Ports. Für die Rückkehr zur vorherigen Version gilt die [Anleitung zu Update und Rückkehr](update-and-rollback.md).

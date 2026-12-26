@@ -8,6 +8,7 @@ on:
       - claude/ytm-043-cache
       - claude/ytm-045-release
       - claude/ytm-046-mobile
+      - codex/ha-047-mobile-signin
 
 permissions:
   contents: read
@@ -54,11 +55,11 @@ jobs:
           test -n "$version"
           docker run --rm --network none --entrypoint python3 -e PYTHONPATH=/app ytm-cookie-sync:ci \
             -c 'import sys, ytm_sync; assert ytm_sync.BUILD_VERSION == sys.argv[1], ytm_sync.BUILD_VERSION' "$version"
-      - name: Update from 0.4.3 and 0.4.5 and back with the same data
+      - name: Update from 0.4.3, 0.4.5 and 0.4.6 and back with the same data
         run: |
           set -eu
           version="$(awk '$1 == "version:" {gsub(/"/,"",$2); print $2}' ytm_cookie_sync/config.yaml)"
-          for old in 0.4.3=6660b3df60cced315abb53d2193881dcca2e982c 0.4.5=b1dd2d16d5824cda4f03bc9151e9b9285423e87a; do
+          for old in 0.4.3=6660b3df60cced315abb53d2193881dcca2e982c 0.4.5=b1dd2d16d5824cda4f03bc9151e9b9285423e87a 0.4.6=4fbeba7d49c0c7955bc973117200925ff8765704; do
             dir="$RUNNER_TEMP/old-${old%%=*}"
             mkdir "$dir"
             git archive "${old#*=}" ytm_cookie_sync | tar -x -C "$dir"

@@ -1,8 +1,8 @@
 # Update and rollback
 
-**0.4.6 → 0.4.7** is a local review candidate. Keep an encrypted Home Assistant backup of the app before any approved test. No changes to the options, session storage or backend protocol. Reopen the ingress panel and check the version. To go back, restore this app from its 0.4.6 backup and reopen the panel. Panel-only upgrade and downgrade checks do not establish Supervisor restore behavior.
+**0.4.6 → 0.4.7**. Keep an encrypted Home Assistant backup of the app before updating. No changes to the options, session storage or backend protocol. Reopen the ingress panel and check the version. To go back, restore this app from its 0.4.6 backup and reopen the panel. Panel-only upgrade and downgrade checks do not establish Supervisor restore behavior.
 
-**0.4.6 → 0.4.7** ist ein lokaler Teststand. Vor einer freigegebenen Aktualisierung eine verschlüsselte Sicherung der App erstellen. Optionen, Sitzungsdaten und Backend-Protokoll bleiben unverändert. Ingress-Panel neu öffnen und die Versionsanzeige kontrollieren. Für den Rückweg nur die App aus der Sicherung von 0.4.6 wiederherstellen und das Panel erneut öffnen. Der Paneltest belegt keine Supervisor-Wiederherstellung.
+**0.4.6 → 0.4.7**. Vor dem Update eine verschlüsselte Sicherung der App erstellen. Optionen, Sitzungsdaten und Backend-Protokoll bleiben unverändert. Ingress-Panel neu öffnen und die Versionsanzeige kontrollieren. Für den Rückweg nur die App aus der Sicherung von 0.4.6 wiederherstellen und das Panel erneut öffnen. Der Paneltest belegt keine Supervisor-Wiederherstellung.
 
 ## Earlier versions
 
