@@ -187,7 +187,10 @@ test('running version is shown in German and English, never the URL or stale val
   p.data.status.addon_version = '<script>';
   await p.run('load()');
   assert.equal(p.element('installed_version').textContent,'Installed version: unknown');
-  p.data.status.addon_version = '1.2.3'; p.data.statusFailed = true;
+  p.data.status.addon_version = '1.2.3';
+  await p.run('load()');
+  assert.equal(p.element('installed_version').textContent,'Installed version: 1.2.3');
+  p.data.statusFailed = true;     // a number shown before must not stay
   await p.run('load()');
   assert.equal(p.element('installed_version').textContent,'Installed version: unknown');
   assert.equal(p.element('health').dataset.level,'neutral');
