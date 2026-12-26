@@ -38,6 +38,11 @@
   input{flex:1 1 260px;background:#0d0d0d;color:#eee;border:1px solid #444;border-radius:6px;padding:7px 9px;font-size:14px}
   .msg{color:#f3a0a0;margin-top:4px}
   a{color:#6ea8ff}
+  a.button{background:#444;color:#fff;border-radius:6px;padding:7px 12px;text-decoration:none}
+  .busy{display:flex;gap:9px;align-items:center;margin-top:8px;padding:8px 10px;border-radius:6px;background:#16294d;color:#d5e4ff;font-weight:600}
+  .busy::before{content:"";flex:0 0 14px;height:14px;border:3px solid #6ea8ff;border-top-color:transparent;border-radius:50%;animation:turn .9s linear infinite}
+  @keyframes turn{to{transform:rotate(360deg)}}
+  #op_msg:not(:empty){padding:0 10px 8px;background:#1c1c1c}
 </style>
 </head>
 <body>
@@ -56,12 +61,13 @@
   <button id="b_refresh" class="sec" onclick="confirmRefresh()"></button>
   <button id="b_mode" class="sec" style="display:none" onclick="toggleManual()"></button>
 </header>
+<div id="op_msg" role="status" aria-live="polite"></div>
 <div id="manual_hint" role="status"></div>
 <details><summary id="s_details"></summary><pre id="det"></pre></details>
 <iframe id="vnc" title="browser"></iframe>
 <script>
 const I18N = {
-  en: {login:'Start sign-in', done:'Sign-in finished', check:'Check now', refresh:'Renew now',
+  en: {login:'Start sign-in', done:'I have signed in – check now', done_closed:'Check sign-in', check:'Check now', refresh:'Renew now',
        details:'Details', browser:'Browser', provider:'Provider', test:'Test mode',
        confirm:'Read the cookies from the browser now and send them to Music Assistant?', confirm_test:'Read and validate the browser session now, without sending cookies in test mode?', manual:'Manual setup', show_wizard:'Show setup wizard', manual_hint:'Manual setup: use the Configuration tab for the MA server, token and account, and these controls to sign in or validate. Switching views does not alter settings or switch off test mode.',
        err:'Status unavailable: ',
@@ -96,7 +102,17 @@ const I18N = {
        s_ma_stopped:'Installed but not running.', start:'Start',
        s_po:'YT Music PO Token Generator app', s_po_ok:'Installed and running.',
        s_po_missing:'Needed by Music Assistant for YouTube Music playback.', install:'Install and start',
-       installing:'Installing … this can take a few minutes.',
+       running:{install_po:'Installing and starting … this can take a few minutes.', start_ma:'Starting Music Assistant …',
+         save_token:'Checking and saving the token …', save_email:'Checking and saving the e-mail address …',
+         login:'Opening the sign-in window …', login_done:'Checking your sign-in …',
+         finish:'Activating: sending the session to Music Assistant and checking it … this takes about a minute.', check:'Checking …', refresh:'Renewing …'},
+       login_open:'The sign-in window is open further down. The sign-in is not finished yet.',
+       login_detected:'Sign-in detected. It is checked automatically in less than a minute; you need not click anything.',
+       op_done:'Finished. The result is in the status line.', retry:'You can try again.',
+       failed:'The request failed.', no_answer:'No answer yet. Check the status, then try again if needed.', internal:'An unexpected error occurred.',
+       login_failed:'The sign-in window could not be opened.', not_signed_in:'No YouTube Music sign-in was found in the app browser.',
+       signin_unclear:'The sign-in could not be checked (YouTube or the app browser did not answer).',
+       finish_failed:'Activation failed, test mode stays on.',
        s_token:'Music Assistant token (admin)', s_token_ok:'Token accepted. Music Assistant will validate provider activation.',
        s_token_help:'In Music Assistant (as an admin): Settings → Profile → Long-lived access tokens → Create token, name it "ytm_cookie_sync", copy it and paste it here.',
        open_ma:'Open Music Assistant', save:'Save',
@@ -106,12 +122,12 @@ const I18N = {
        s_email_help:'The e-mail address of your YouTube Premium account. Only used to pre-fill the sign-in page and as user name in Music Assistant.',
        email_bad:'Please enter a valid e-mail address.',
        s_signin:'Sign in to YouTube Music', s_signin_ok:'Signed in.',
-       s_signin_help:'Open the browser below, sign in to the specified Premium account, and confirm on your phone. Sign-in is detected automatically or can be finished manually; activation is separate.',
+       s_signin_help:'Open the browser below, sign in to the specified Premium account, and confirm on your phone. The app detects the sign-in by itself, or you have it checked with the button; activation is separate.',
        s_active:'Activate', s_active_ok:'Done – Music Assistant uses the cookies, the app watches them from now on.',
        s_active_help:'Only after your explicit confirmation: validates and updates or creates the provider in Music Assistant, then switches off test mode if successful.',
        finish:'Finish setup', unknown:'Cannot check (missing permission?): ', busy:'Please wait …',
        first:'Complete the steps above first.', confirmation:'Confirm this action first.', prerequisites:'Complete the preceding steps or check your configuration.', app_failed:'The requested app action failed.', save_failed:'Could not save your settings; existing values were kept.', already_active:'Use Configuration for your existing installation.', confirm_install_po:'Install and start the official YT Music PO Token Generator app?', confirm_start_ma:'Start the detected Music Assistant app?', confirm_finish:'Create or update the selected YouTube Music provider and activate live syncing? Confirm you signed into your intended Google account.', target:'Music Assistant target'},
-  de: {login:'Anmeldung starten', done:'Anmeldung abgeschlossen', check:'Jetzt prüfen', refresh:'Jetzt erneuern',
+  de: {login:'Anmeldung starten', done:'Ich bin angemeldet – jetzt prüfen', done_closed:'Anmeldung prüfen', check:'Jetzt prüfen', refresh:'Jetzt erneuern',
        details:'Details', browser:'Browser', provider:'Provider', test:'Testmodus',
        confirm:'Cookies jetzt aus dem Browser übernehmen und an Music Assistant übertragen?', confirm_test:'Browsersitzung jetzt lesen und im Testmodus prüfen, ohne Cookies zu übertragen?', manual:'Manuelle Einrichtung', show_wizard:'Assistent anzeigen', manual_hint:'Manuelle Einrichtung: MA-Server, Token und Konto im Konfigurationsreiter einstellen, hier anmelden oder prüfen. Der Ansichtswechsel ändert keine Einstellungen und schaltet den Testmodus nicht aus.',
        err:'Status nicht abrufbar: ',
@@ -146,7 +162,17 @@ const I18N = {
        s_ma_stopped:'Installiert, aber nicht gestartet.', start:'Starten',
        s_po:'App „YT Music PO Token Generator“', s_po_ok:'Installiert und gestartet.',
        s_po_missing:'Braucht Music Assistant, damit YouTube Music abspielt.', install:'Installieren und starten',
-       installing:'Wird installiert … das kann einige Minuten dauern.',
+       running:{install_po:'Wird installiert und gestartet … das kann einige Minuten dauern.', start_ma:'Music Assistant wird gestartet …',
+         save_token:'Token wird geprüft und gespeichert …', save_email:'E-Mail-Adresse wird geprüft und gespeichert …',
+         login:'Anmeldefenster wird geöffnet …', login_done:'Anmeldung wird geprüft …',
+         finish:'Wird aktiviert: Sitzung wird an Music Assistant übertragen und geprüft … das dauert etwa eine Minute.', check:'Wird geprüft …', refresh:'Wird erneuert …'},
+       login_open:'Das Anmeldefenster ist weiter unten geöffnet. Die Anmeldung ist noch nicht abgeschlossen.',
+       login_detected:'Anmeldung erkannt. Sie wird in weniger als einer Minute automatisch geprüft, du musst nichts anklicken.',
+       op_done:'Fertig. Das Ergebnis steht in der Statuszeile.', retry:'Du kannst es erneut versuchen.',
+       failed:'Die Anfrage ist fehlgeschlagen.', no_answer:'Noch keine Antwort. Prüfe den Status und versuche es bei Bedarf erneut.', internal:'Ein unerwarteter Fehler ist aufgetreten.',
+       login_failed:'Das Anmeldefenster konnte nicht geöffnet werden.', not_signed_in:'Im App-Browser wurde keine YouTube-Music-Anmeldung gefunden.',
+       signin_unclear:'Die Anmeldung konnte nicht geprüft werden (YouTube oder der App-Browser hat nicht geantwortet).',
+       finish_failed:'Aktivierung fehlgeschlagen, der Testmodus bleibt an.',
        s_token:'Music-Assistant-Token (Admin)', s_token_ok:'Token akzeptiert. Music Assistant prüft die Provider-Aktivierung.',
        s_token_help:'In Music Assistant (als Admin): Einstellungen → Profil → Langzeit-Zugriffstoken → Token erstellen, Name „ytm_cookie_sync“, kopieren und hier einfügen.',
        open_ma:'Music Assistant öffnen', save:'Speichern',
@@ -156,7 +182,7 @@ const I18N = {
        s_email_help:'E-Mail-Adresse deines YouTube-Premium-Kontos. Wird nur auf der Anmeldeseite vorausgefüllt und als Benutzername an Music Assistant übergeben.',
        email_bad:'Bitte eine gültige E-Mail-Adresse eingeben.',
        s_signin:'Bei YouTube Music anmelden', s_signin_ok:'Angemeldet.',
-       s_signin_help:'Browser unten öffnen, mit dem angegebenen Premium-Konto anmelden und auf dem Handy bestätigen. Die Anmeldung wird erkannt oder kann manuell abgeschlossen werden; Aktivierung erfolgt separat.',
+       s_signin_help:'Browser unten öffnen, mit dem angegebenen Premium-Konto anmelden und auf dem Handy bestätigen. Die App erkennt die Anmeldung selbst, oder du lässt sie mit dem Knopf prüfen; Aktivierung erfolgt separat.',
        s_active:'Aktivieren', s_active_ok:'Fertig – Music Assistant nutzt die Cookies, die App überwacht sie ab jetzt.',
        s_active_help:'Nur nach deiner ausdrücklichen Bestätigung: Provider in Music Assistant prüfen und aktualisieren oder anlegen; erst bei Erfolg wird der Testmodus ausgeschaltet.',
        finish:'Einrichtung abschließen', unknown:'Nicht prüfbar (fehlende Berechtigung?): ', busy:'Bitte warten …',
@@ -165,7 +191,6 @@ const I18N = {
 let L = I18N[(navigator.language || 'en').slice(0, 2)] || I18N.en;
 function labels(){
   document.getElementById('b_login').textContent = L.login;
-  document.getElementById('b_done').textContent = L.done;
   document.getElementById('b_check').textContent = L.check;
   document.getElementById('b_refresh').textContent = L.refresh;
   document.getElementById('s_details').textContent = L.details;
@@ -179,9 +204,63 @@ const base = location.pathname.replace(/[^/]*$/, '');
 const vnc = document.getElementById('vnc');
 let shown = false, wizard = null, wizMsg = {}, typing = false;
 let manualMode = false, lastDryRun = true, setupComplete = false, lastStatus = null;
-const MSG_STEP = {save_token:'token', save_email:'email', install_po:'po', start_ma:'ma', login:'signin', finish:'active'};
-async function act(a){ await fetch(base + 'api/' + a, {method:'POST'}); setTimeout(load, 1500); }
-function confirmRefresh(){ if(confirm(lastDryRun ? L.confirm_test : L.confirm)) return act('refresh'); }
+const MSG_STEP = {save_token:'token', save_email:'email', install_po:'po', start_ma:'ma', login:'signin', login_done:'signin', finish:'active'};
+// One action at a time. inflight: clicked here and not answered yet; op: what the app itself reports,
+// so a reloaded page or a second window shows the same and offers no second start either.
+// followed: this page has seen the action run, so its result is news and not an old one.
+let inflight = null, op = null, wizHtml = null, followed = false;
+const drafts = {}, READ_TIMEOUT = 40000, ACTION_TIMEOUT = 120000;
+function busyAction(){ return inflight || (op?.state === 'running' ? op.action : null); }
+function takeOp(next){
+  if (!next || (op && next.seq < op.seq)) return;     // an older answer that arrives late
+  if (op && next.seq !== op.seq) wizMsg = {};
+  op = next;
+}
+function busyNote(a){ return `<div class="busy">${esc(L.running[a] || L.busy)}</div>`; }
+function errorText(m, detail){
+  const text = L['tok_' + m] || (m === 'email' ? L.email_bad : typeof L[m] === 'string' ? L[m] : L.failed);
+  return [text, detail, ['busy','login_open','no_answer','already_active'].includes(m) ? '' : L.retry].filter(Boolean).join(' ');
+}
+function opError(){ return op?.state === 'error' ? errorText(op.message, op.detail) : ''; }
+async function call(path, options, ms){
+  const stop = typeof AbortController === 'function' ? new AbortController() : null;
+  let timer;
+  const late = new Promise((_, no) => { timer = setTimeout(() => { stop?.abort(); no(new Error('timeout')); }, ms); });
+  try {
+    return await Promise.race([late, (async () => {
+      const response = await fetch(base + path, {...options, signal: stop?.signal});
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      return await response.json();
+    })()]);
+  } finally { clearTimeout(timer); }
+}
+async function request(a, path, options){
+  if (busyAction()) return;
+  inflight = a; wizMsg = {}; typing = false;
+  render();                                           // before anything is sent
+  let r;
+  try {
+    r = await call(path, options, ACTION_TIMEOUT);
+    takeOp(r.op);
+  } catch(e) { r = {ok:false, message: e.message === 'timeout' ? 'no_answer' : 'failed'}; }
+  try { await load(); } finally {                     // the button comes back together with the new state
+    inflight = null;
+    if (!r.ok && !(r.message === 'busy' && busyAction())) wizMsg[MSG_STEP[a] || a] = errorText(r.message);
+    render();
+  }
+  return r;
+}
+function act(a){ return request(a, 'api/' + a, {method:'POST'}); }
+function confirmRefresh(){ if(!busyAction() && confirm(lastDryRun ? L.confirm_test : L.confirm)) return act('refresh'); }
+// Home Assistant moved the pages of apps from /hassio/ingress/ to /app/ in 2026.2.
+function appLink(slug){
+  let old = false;
+  try {
+    const panels = window.top.document.querySelector('home-assistant').hass.panels;
+    old = Boolean(panels.hassio && !panels.app);
+  } catch(e) { /* opened on its own, or the frontend is still loading */ }
+  return (old ? '/hassio/ingress/' : '/app/') + encodeURIComponent(slug);
+}
 function browserVerified(s) { return s?.browser_session === 'signed in' && Boolean(s.browser_checked); }
 function providerVerified(s) { return s?.provider_state === 'ok' && Boolean(s.last_ok); }
 function healthStatus(s) {
@@ -207,8 +286,9 @@ function healthStatus(s) {
 function renderHealth(s, unavailable = false) {
   const [level, message] = unavailable ? ['neutral', L.health_unavailable] : healthStatus(s);
   const bar = document.getElementById('health');
-  bar.dataset.level = level;
-  bar.textContent = message;
+  const busy = unavailable ? null : busyAction();      // never green while the result is still open
+  bar.dataset.level = busy ? 'neutral' : level;
+  bar.textContent = busy ? L.running[busy] || L.busy : message;
   const version = !unavailable && typeof s?.addon_version === 'string' &&
     /^[0-9]+\.[0-9]+\.[0-9]+[A-Za-z0-9.+-]*$/.test(s.addon_version) ? s.addon_version : L.version_unknown;
   document.getElementById('installed_version').textContent = `${L.installed_version}: ${version}`;
@@ -227,8 +307,24 @@ function renderOverview(s) {
     [L.s_signin, browserOk ? L.s_signin_ok : L.overview_signin_pending, browserOk],
     [L.s_active, healthy ? L.overview_active_ok : L.overview_active_pending, healthy],
   ];
+  wizHtml = null;
   document.getElementById('w_steps').innerHTML = rows.map(([title, detail, ok], i) =>
     `<div class="step ${ok ? 'ok' : ''}"><div class="ic">${ok ? '✓' : i + 1}</div><div class="body"><b>${esc(title)}</b><p>${esc(detail)}</p></div></div>`).join('');
+}
+let unavailable = false;
+function render(){ renderHealth(lastStatus, unavailable); updatePanelView(); }
+function renderControls(visible){
+  const busy = busyAction(), open = Boolean(lastStatus?.login_active);
+  for (const [id, off] of [['b_login', open], ['b_done', false], ['b_check', open], ['b_refresh', open]])
+    document.getElementById(id).disabled = Boolean(busy) || off;
+  document.getElementById('b_done').textContent = open ? L.done : L.done_closed;
+  followed = followed || Boolean(busy);
+  const text = Object.values(wizMsg).find(Boolean) || (followed ? opError() : '');
+  const html = !visible ? '' : busy ? busyNote(busy) : text ? `<div class="msg">${esc(text)}</div>` :
+    open ? `<div>${lastStatus.login_detected ? L.login_detected : L.login_open}</div>` :
+    followed && op?.state === 'done' && op.action !== 'login' ? `<div>${L.op_done}</div>` : '';
+  const box = document.getElementById('op_msg');
+  if (box.innerHTML !== html) box.innerHTML = html;
 }
 function updatePanelView(){
   const showWizard = Boolean(wizard) && !manualMode;
@@ -239,8 +335,9 @@ function updatePanelView(){
   mode.style.display = wizard || setupComplete ? '' : 'none';
   mode.textContent = setupComplete ? (showOverview ? L.overview_manual : L.overview_back) : (showWizard ? L.manual : L.show_wizard);
   document.getElementById('manual_hint').style.display = wizard && manualMode ? 'block' : 'none';
+  renderControls(!showWizard && !showOverview);
   if (showOverview) renderOverview(lastStatus);
-  else if (showWizard && !typing) {
+  else if (showWizard && (!typing || busyAction())) {
     document.getElementById('w_title').textContent = L.w_title;
     document.getElementById('w_sub').textContent = L.w_sub;
     renderWizard(wizard);
@@ -253,75 +350,78 @@ function toggleManual(){
   updatePanelView();
 }
 async function setup(a, body){
+  if (!wizard || manualMode || !wizard.csrf || busyAction()) return;
   body = body || {};
   if (['start_ma','install_po','finish'].includes(a)) {
     if (!confirm(L['confirm_' + a])) return;
     body.confirm = true;
   }
-  if (!wizard || manualMode || !wizard.csrf) return;
-  try {
-    const response = await fetch(base + 'api/setup/' + a, {
-      method:'POST', headers:{'Content-Type':'application/json','X-YTM-Setup-Token':wizard.csrf},
-      body: JSON.stringify(body)
-    });
-    const r = response.ok ? await response.json() : {ok:false,message:'prerequisites'};
-    wizMsg[MSG_STEP[a] || a] = r.ok ? '' :
-      (L['tok_' + r.message] || L[r.message] || (r.message === 'email' ? L.email_bad : L.err));
-    if (r.ok && a === 'save_token') {
-      const field = document.getElementById('i_token');
-      if (field) field.value = '';
-    }
-    return r;
-  } catch(e) {
-    wizMsg[MSG_STEP[a] || a] = L.err;
-  } finally {
-    typing = false;
-    setTimeout(load, 800);
+  const r = await request(a, 'api/setup/' + a, {
+    method:'POST', headers:{'Content-Type':'application/json','X-YTM-Setup-Token':wizard.csrf},
+    body: JSON.stringify(body)
+  });
+  const field = {save_token:'i_token', save_email:'i_email'}[a];
+  if (r?.ok && field) {
+    delete drafts[field];
+    if (document.getElementById(field)) document.getElementById(field).value = '';
   }
+  return r;
 }
 function esc(s){ return String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 function fmt(s, o){ return s.replace(/\{(\w+)\}/g, (_, k) => esc(o[k])); }
 
 function renderWizard(w){
   const s = w.steps, order = ['ma','po','token','email','signin','active'];
-  const cur = order.find(k => s[k] !== 'ok');
+  const busy = busyAction(), off = busy ? 'disabled' : '';
+  const running = k => Boolean(busy) && MSG_STEP[busy] === k;      // no tick before the result is there
+  const cur = order.find(k => s[k] !== 'ok' || running(k));
   const blocked = k => order.indexOf(k) > order.indexOf(cur);
   const st = (k, title, okText, inner) => {
-    const ok = s[k] === 'ok', bad = !ok && (s[k] === 'rejected' || s[k] === 'no_admin');
-    const msg = wizMsg[k] ? `<div class="msg">${esc(wizMsg[k])}</div>` : '';
+    const ok = s[k] === 'ok' && !running(k), bad = !ok && !running(k) && (s[k] === 'rejected' || s[k] === 'no_admin');
+    const text = wizMsg[k] || (MSG_STEP[op?.action] === k ? opError() : '') || (bad ? L['tok_' + s[k]] : '');
+    const msg = running(k) ? busyNote(busy) : text ? `<div class="msg">${esc(text)}</div>` : '';
     return `<div class="step ${ok ? 'ok' : bad ? 'bad' : ''} ${k === cur ? 'cur' : ''}">
       <div class="ic">${ok ? '✓' : order.indexOf(k) + 1}</div>
       <div class="body"><b>${title}</b>${ok ? `<p>${okText}</p>` : (blocked(k) ? `<p>${L.first}</p>` : inner + msg)}</div></div>`;
   };
-  const job = w.job || {};
   let h = '';
   h += st('ma', L.s_ma, fmt(L.s_ma_ok, {slug: w.ma_slug}),
-    s.ma === 'stopped' ? `<p>${L.s_ma_stopped}</p><div class="row"><button ${job.state === 'running' ? 'disabled' : ''} onclick="setup('start_ma')">${L.start}</button></div>`
+    s.ma === 'stopped' ? `<p>${L.s_ma_stopped}</p><div class="row"><button ${off} onclick="setup('start_ma')">${L.start}</button></div>`
     : s.ma === 'unknown' ? `<p>${L.unknown}${esc(w.env_error)}</p>` : `<p>${L.s_ma_missing}</p>`);
   h += st('po', L.s_po, L.s_po_ok,
-    job.state === 'running' ? `<p>${L.installing}</p>` :
     `<p>${s.po === 'unknown' ? L.unknown + esc(w.env_error) : L.s_po_missing}</p>
-     ${job.state === 'error' ? `<div class="msg">${esc(job.message)}</div>` : ''}
-     <div class="row"><button onclick="setup('install_po')">${L.install}</button></div>`);
+     <div class="row"><button ${off} onclick="setup('install_po')">${L.install}</button></div>`);
   h += st('token', L.s_token, L.s_token_ok,
-    `<p>${L.s_token_help}</p><p>${L.target}: ${esc(w.ma_target)}</p>${s.token === 'rejected' || s.token === 'no_admin' ? `<div class="msg">${L['tok_' + s.token]}</div>` : ''}
-     <div class="row"><input id="i_token" type="password" autocomplete="off" placeholder="Token" onfocus="typing=true" onblur="typing=false">
-     <button onclick="setup('save_token',{token:document.getElementById('i_token').value,target:wizard.ma_target})">${L.save}</button>
-     <a href="/hassio/ingress/${esc(w.ma_slug || 'd5369777_music_assistant')}" target="_top"><button class="sec" type="button">${L.open_ma}</button></a></div>`);
+    `<p>${L.s_token_help}</p><p>${L.target}: ${esc(w.ma_target)}</p>
+     <div class="row"><input id="i_token" type="password" autocomplete="off" placeholder="Token" ${off} oninput="drafts.i_token=this.value" onfocus="typing=true" onblur="typing=false">
+     <button ${off} onclick="setup('save_token',{token:document.getElementById('i_token').value,target:wizard.ma_target})">${L.save}</button>
+     <a class="button" href="${esc(appLink(w.ma_slug || 'd5369777_music_assistant'))}" target="_top">${L.open_ma}</a></div>`);
   h += st('email', L.s_email, L.s_email_ok,
-    `<p>${L.s_email_help}</p><div class="row"><input id="i_email" type="email" autocomplete="email" placeholder="name@example.com"
-     onfocus="typing=true" onblur="typing=false"><button onclick="setup('save_email',{email:document.getElementById('i_email').value})">${L.save}</button></div>`);
+    `<p>${L.s_email_help}</p><div class="row"><input id="i_email" type="email" autocomplete="email" placeholder="name@example.com" ${off} oninput="drafts.i_email=this.value"
+     onfocus="typing=true" onblur="typing=false"><button ${off} onclick="setup('save_email',{email:document.getElementById('i_email').value})">${L.save}</button></div>`);
   h += st('signin', L.s_signin, L.s_signin_ok,
-    w.login_active ? `<p>${L.s_signin_help}</p><div class="row"><button onclick="act('login_done')">${L.done}</button></div>` :
-    `<p>${L.s_signin_help}</p><div class="row"><button onclick="setup('login')">${L.login}</button></div>`);
+    w.login_active ? `<p>${lastStatus?.login_detected ? L.login_detected : L.login_open}</p><p>${L.s_signin_help}</p><div class="row"><button ${off} onclick="act('login_done')">${L.done}</button></div>` :
+    `<p>${L.s_signin_help}</p><div class="row"><button ${off} onclick="setup('login')">${L.login}</button></div>`);
   h += st('active', L.s_active, L.s_active_ok,
-    `<p>${L.s_active_help}</p><div class="row"><button onclick="setup('finish')">${L.finish}</button></div>`);
+    `<p>${L.s_active_help}</p><div class="row"><button ${off} onclick="setup('finish')">${L.finish}</button></div>`);
+  if (h === wizHtml) return;      // leave fields and buttons alone as long as nothing changed
+  wizHtml = h;
   document.getElementById('w_steps').innerHTML = h;
+  for (const id in drafts) if (document.getElementById(id)) document.getElementById(id).value = drafts[id];
 }
 
-async function load(){
+// One read at a time; a call during a running read waits for a fresh one afterwards.
+let loading = null, nextLoad = null;
+function load(){
+  if (!loading) return loading = loadNow().finally(() => { loading = null; });
+  if (!nextLoad) nextLoad = loading.then(() => { nextLoad = null; return load(); });
+  return nextLoad;
+}
+async function loadNow(){
   try{
-    const s = await (await fetch(base + 'api/status', {cache:'no-store'})).json();
+    const s = await call('api/status', {cache:'no-store'}, READ_TIMEOUT);
+    unavailable = false;
+    takeOp(s.op);
     lastDryRun = Boolean(s.dry_run);
     lastStatus = s;
     if (s.language && I18N[s.language] && L !== I18N[s.language]) { L = I18N[s.language]; labels(); }
@@ -331,10 +431,13 @@ async function load(){
       `${L.provider}: ${esc(s.provider_state ?? '–')}${s.dry_run ? ' · <b>' + L.test + '</b>' : ''} · ${esc(s.now)}</small>`;
     document.getElementById('det').textContent = JSON.stringify(s, null, 1);
     try{
-      const w = await (await fetch(base + 'api/setup', {cache:'no-store'})).json();
+      const w = await call('api/setup', {cache:'no-store'}, READ_TIMEOUT);
       // A manual view keeps the wizard data and progress; it changes no backend state.
-      setupComplete = w.complete === true;
-      wizard = setupComplete ? null : w;
+      // The overview comes together with the result of the activation, not a moment before it.
+      if (!(w.complete === true && wizard && op?.state === 'running' && op.action === 'finish')) {
+        setupComplete = w.complete === true;
+        wizard = setupComplete ? null : w;
+      }
       updatePanelView();
     }catch(e){ wizard = null; setupComplete = false; updatePanelView(); }
     // A passive status view never starts a sign-in or performs setup actions.
@@ -345,9 +448,10 @@ async function load(){
     } else if (!s.login_active && shown){
       vnc.src = 'about:blank'; vnc.style.display = 'none'; shown = false;
     }
-  }catch(e){ lastStatus = null; renderHealth(null, true); if (setupComplete) updatePanelView(); document.getElementById('st').textContent = L.err + e; }
+    if (busyAction()) setTimeout(() => { if (!loading) load(); }, 1000);
+  }catch(e){ lastStatus = null; op = null; unavailable = true; renderHealth(null, true); updatePanelView(); document.getElementById('st').textContent = L.err + e; }
 }
-renderHealth(null); load(); setInterval(load, 5000);
+renderHealth(null); load(); setInterval(() => { if (!loading) load(); }, 5000);
 </script>
 </body>
 </html>

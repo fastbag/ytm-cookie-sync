@@ -1,6 +1,6 @@
 # YTM Cookie Sync
 
-**Version 0.4.4** · [Changelog](ytm_cookie_sync/CHANGELOG.md)
+**Version 0.4.5b1** · [Changelog](ytm_cookie_sync/CHANGELOG.md)
 
 <img src="ytm_cookie_sync/logo.png" alt="YTM Cookie Sync icon: music note and cookie surrounded by sync arrows" width="160" height="160">
 
@@ -98,7 +98,7 @@ The guided setup is for fresh installations; existing active users keep their cu
 6. Confirm **Activate** once you have signed into the intended account. Music Assistant validates the provider update; test mode is disabled only on success.
 7. Check that YouTube Music plays in Music Assistant.
 
-Alternatively configure the app manually in the Configuration tab (also for external Music Assistant servers). In YTM Login, choose **Manual setup** to use Start sign-in, Sign-in finished, Check now and Renew now without the wizard. Leave `dry_run: true` while validating; switching views never changes settings or activates the provider. **Show setup wizard** returns to the current checklist. The wizard needs the Supervisor **manager** role to manage only the selected app actions and its own configuration; no installation/start happens without confirmation.
+Alternatively configure the app manually in the Configuration tab (also for external Music Assistant servers). In YTM Login, choose **Manual setup** to use Start sign-in, Check sign-in, Check now and Renew now without the wizard. Leave `dry_run: true` while validating; switching views never changes settings or activates the provider. **Show setup wizard** returns to the current checklist. The wizard needs the Supervisor **manager** role to manage only the selected app actions and its own configuration; no installation/start happens without confirmation.
 
 > 💡 Do **not** browse YouTube in the app browser afterwards and do **not** sign out there – that would rotate or end the session Music Assistant uses.
 
@@ -184,7 +184,7 @@ automation:
 | `ma_error: … no longer accepts the app's token` | Token expired, deleted or wrong. Create a new one as MA **admin**, enter it as `ma_token` and restart the app. |
 | `ma_error: … rejected the request` | The token belongs to a user without admin rights. Create it as MA **admin**; the token of the HA integration is not sufficient. |
 | `no_provider` | No YouTube Music provider yet → press **Renew now** once, or `auto_create_provider: true`. |
-| `login_required` right after signing in | Wait a minute before pressing *Sign-in finished*; make sure the avatar was visible. Did you sign out in the app browser? |
+| `login_required` right after signing in | Wait a minute before pressing *I have signed in – check now*; make sure the avatar was visible. Did you sign out in the app browser? |
 | Log: `consent page … inconclusive` | Accept the YouTube consent page in the sign-in browser once. |
 | Panel shows nothing during sign-in | Reload the panel; the browser view only appears while sign-in mode is active. |
 | MA: `PO Token server not reachable` | Install/start the **YT Music PO Token Generator** app; keep the default URL in MA. |

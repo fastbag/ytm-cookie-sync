@@ -26,7 +26,7 @@ function panel({complete = false, dry_run = true, status = 'login_required', lan
     document:{getElementById:element}, navigator:{language},
     location:{pathname:'/api/hassio_ingress/synthetic/'},
     confirm: text => { confirmations.push(text); return true; },
-    setTimeout:()=>0, setInterval:()=>0,
+    setTimeout:()=>0, clearTimeout:()=>{}, setInterval:()=>0,
     fetch: async (url, opts={}) => {
       if (opts.method === 'POST') {
         posts.push({url, body:opts.body});

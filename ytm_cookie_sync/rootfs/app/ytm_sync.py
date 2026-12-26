@@ -61,6 +61,7 @@ LOGIN_DISPLAY = ":99"
 INGRESS_PROXY_IP = "172.30.32.2"
 NOVNC_DIR = "/usr/share/novnc"
 MA_POLL = 15                        # seconds: Music Assistant restart detection
+APP_START_CHECKS = 30               # every 2 s: does an app started by the wizard run?
 AUTO_FINISH_DELAY = 45              # seconds of stable new sign-in before auto-finish
 YTM_URL = "https://music.youtube.com/"
 YT_HOSTS = (".youtube.com", "music.youtube.com", ".music.youtube.com")
@@ -761,11 +762,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                     return self.send_error(400)
             except (ValueError, OSError):
                 return self.send_error(400)
-            return self._json(self.service.setup_action(action, body))
+            return self._json({**self.service.setup_action(action, body), "op": self.service.op})
         if path in ("/api/login", "/api/login_done", "/api/refresh", "/api/check"):
             action = path.rsplit("/", 1)[-1]
-            self.service.commands.put(action)
-            return self._json({"ok": True, "queued": action})
+            return self._json({**self.service.request_command(action), "op": self.service.op})
         self.send_error(404)
 
     def _json(self, obj):
@@ -834,6 +834,13 @@ class ThreadingServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
 
 # --------------------------------------------------------------------------- service
 class Service:
+    # What the user started last. The panel shows it and offers no second start while it runs.
+    # state: idle | running | done | error; message: key of a panel text; seq only ever grows.
+    op: dict = {"seq": 0, "action": None, "state": "idle", "message": "", "detail": ""}
+    op_lock = threading.Lock()
+    login_ok_since = 0.0
+    wizard_activation_queued = False
+
     def __init__(self) -> None:
         with open(OPTIONS_FILE, encoding="utf-8") as fh:
             self.opt = json.load(fh)
@@ -866,6 +873,31 @@ class Service:
         self.wizard_activation_queued = False
         self.setup_lock = threading.Lock()
         self.setup_nonce = secrets.token_urlsafe(32)
+
+    # ---- one user action at a time
+    def _op_begin(self, action: str) -> bool:
+        with self.op_lock:
+            if self.op["state"] == "running":
+                return False
+            # Time based, so that an open panel also follows after a restart of the app.
+            seq = max(self.op["seq"] + 1, int(time.time() * 1000))
+            self.op = {"seq": seq, "action": action, "state": "running", "message": "", "detail": ""}
+            return True
+
+    def _op_end(self, action: str, failed: str = "", detail: str = "") -> None:
+        with self.op_lock:
+            if self.op["state"] == "running" and self.op["action"] == action:
+                self.op = {"seq": self.op["seq"] + 1, "action": action, "state": "error" if failed else "done",
+                           "message": failed, "detail": detail}
+
+    def request_command(self, action: str) -> dict:
+        """Panel buttons: queue a command once; further clicks are refused until it is finished."""
+        if action != "login_done" and self.browser.login_active():
+            return {"ok": False, "message": "login_open"}
+        if not self._op_begin(action):
+            return {"ok": False, "message": "busy"}
+        self.commands.put(action)
+        return {"ok": True, "queued": action}
 
     # ---- setup wizard
     def _existing_active(self) -> bool:
@@ -933,7 +965,8 @@ class Service:
             "token": self.token_state,
             "email": "ok" if self.opt.get("yt_username") else "missing",
             "signin": "ok" if not active and complete_cookies and self.state["browser_session"] == "signed in" else "missing",
-            "active": "ok" if not self.dry_run and self.state["provider_state"] == "ok" else "missing",
+            "active": "ok" if not self.dry_run and not self.wizard_activation_queued
+                      and self.state["provider_state"] == "ok" else "missing",
         }
         # A read-only status call never saves options, sends cookies or exports an email address.
         return {"steps": steps, "complete": False, "ma_slug": env.get("ma_slug"),
@@ -949,10 +982,20 @@ class Service:
                 sv.start_ma(slug)
             else:
                 raise sv.SupervisorError("unsupported app")
+            wanted = "po_state" if action == "install_po" else "ma_state"
+            for _ in range(APP_START_CHECKS):       # success only once the app really runs
+                self._detect()
+                if self.env.get(wanted) == "started":
+                    break
+                time.sleep(2)
+            else:
+                raise sv.SupervisorError("app is not running")
             self.setup_job.update(state="done", message="")
-        except sv.SupervisorError:
-            log.warning("Setup: requested app action failed")
+            self._op_end(action)
+        except Exception as err:  # an unexpected error must not leave the wizard waiting forever
+            log.warning("Setup: requested app action failed (%s)", err.__class__.__name__)
             self.setup_job.update(state="error", message="app_failed")
+            self._op_end(action, "app_failed")
 
     def _prerequisites(self, *, token: bool = False, email: bool = False) -> bool:
         self._detect()
@@ -972,7 +1015,22 @@ class Service:
             if self.setup_job["state"] == "running" or self.wizard_activation_queued:
                 return {"ok": False, "message": "busy"}
             if self.browser.login_active():
+                return {"ok": False, "message": "login_open"}
+            if not self._op_begin(action):
                 return {"ok": False, "message": "busy"}
+            result = {"ok": False, "message": "internal"}
+            try:
+                result = self._setup_action(action, body)
+            finally:
+                # Started or queued work ends its own entry later.
+                if not result["ok"] or action in ("save_token", "save_email"):
+                    self._op_end(action, result.get("message", ""))
+            return result
+        finally:
+            self.setup_lock.release()
+
+    def _setup_action(self, action: str, body: dict) -> dict:
+        try:
             if action in ("install_po", "start_ma"):
                 if body.get("confirm") is not True:
                     return {"ok": False, "message": "confirmation"}
@@ -1033,30 +1091,34 @@ class Service:
                 return {"ok": True}
         except sv.SupervisorError:
             return {"ok": False, "message": "save_failed"}
-        finally:
-            self.setup_lock.release()
         return {"ok": False, "message": "unknown action"}
 
-    def wizard_finish(self) -> None:
-        """Only the confirmed UI action can leave test mode and update MA."""
+    @staticmethod
+    def _signin_problem(exp: dict | None) -> str:
+        if exp and exp["complete"] and exp["logged_in"]:
+            return ""
+        return "signin_unclear" if not exp or (exp["complete"] and exp.get("check_failed")) else "not_signed_in"
+
+    def wizard_finish(self) -> str:
+        """Only the confirmed UI action can leave test mode and update MA. Returns what failed, if anything."""
         if not self.wizard_activation_queued:
-            return
+            return ""
         try:
             if not self.dry_run or self.browser.login_active() or not self._prerequisites(token=True, email=True):
-                return
-            exp = self._verify_browser_only()
-            if not exp or not exp["complete"] or not exp["logged_in"]:
-                return
+                return "prerequisites"
+            problem = self._signin_problem(self._verify_browser_only())
+            if problem:
+                return problem
             wanted = self.opt.get("ma_instance_id") or ""
             try:
                 status = self.ma.ytmusic_status(wanted)
             except MAError:
                 self.set_status("ma_error", self.t("wizard_token"))
-                return
+                return "finish_failed"
             if (wanted and not status["exists"]) or (status["exists"] and
                     (not status["enabled"] or (status.get("count", 1) > 1 and not wanted))):
                 self.set_status("error", self.t("wizard_provider"))
-                return
+                return "finish_failed"
             self.state["next_attempt_ts"] = 0
             self.state["last_browser_ts"] = 0
             # One explicitly authorised attempt; do not persist live mode on failure.
@@ -1066,14 +1128,15 @@ class Service:
             finally:
                 self.dry_run = True
             if self.state["status"] != "ok" or self.state["last_refresh_result"] != "success":
-                return
+                return "finish_failed"
             try:
                 self._save_options({"dry_run": False})
             except sv.SupervisorError:
                 self.set_status("error", self.t("wizard_save"))
-                return
+                return "finish_failed"
             self.dry_run = False
             log.info("Setup: confirmed activation succeeded")
+            return ""
         finally:
             self.wizard_activation_queued = False
 
@@ -1122,7 +1185,10 @@ class Service:
 
     def status_payload(self) -> dict:
         d = self.state.public()
-        d.update(login_active=self.browser.login_active(), dry_run=self.dry_run, language=self.language,
+        active = self.browser.login_active()
+        # Live mode counts only once the activation is confirmed and saved.
+        d.update(login_active=active, login_detected=bool(active and self.login_ok_since), op=self.op,
+                 dry_run=bool(self.dry_run or self.wizard_activation_queued), language=self.language,
                  addon_version=BUILD_VERSION, now=datetime.now(TZ).strftime(self.t("stamp")))
         return d
 
@@ -1348,12 +1414,24 @@ class Service:
             self.set_status("error", self.t("fail_retry", n=n, max=self.max_retries, msg=msg, wait=wait // 60))
 
     # ---- commands
-    def handle(self, cmd: str) -> None:
+    def handle(self, cmd: str) -> str:
+        """Run a command; returns the key of a panel text if it failed, otherwise an empty string."""
         cmd = cmd.strip().lower()
+        failed = "internal"
+        try:
+            failed = self._command(cmd)
+        finally:
+            if failed and cmd == "login":
+                self.wizard_pending = False
+            self._op_end("finish" if cmd == "wizard_finish" else cmd, failed,
+                         self.state["message"] if failed == "finish_failed" else "")
+        return failed
+
+    def _command(self, cmd: str) -> str:
         log.info("Command: %s", cmd)
         if cmd == "login":
             if self.browser.login_active():
-                return
+                return ""
             try:
                 previous_status = (self.state["status"], self.state["message"])
                 relogin = self.state["status"] == "login_required" or self.state["browser_session"] == "signed out"
@@ -1372,6 +1450,7 @@ class Service:
             except (BrowserError, OSError):
                 self.wizard_pending = False
                 self.set_status("error", self.t("login_failed_start", err="browser start failed"))
+                return "login_failed"
         elif cmd == "login_done":
             self.auto_finish = False
             self.login_previous_status = None
@@ -1386,21 +1465,22 @@ class Service:
             if self.wizard_pending:
                 # A completed wizard sign-in validates the session, not a provider write.
                 self.wizard_pending = False
-                return
             elif new_session and self.state["provider_instance"] and not self.dry_run:
                 log.info("New sign-in detected – sending cookies to Music Assistant")
                 self.check(force_refresh=True)
             else:
                 self.check(force_refresh=False)
+            return self._signin_problem(exp)
         elif cmd == "refresh":
             self.state["next_attempt_ts"] = 0
             self.check(force_refresh=True)
         elif cmd == "check":
             self.check()
         elif cmd == "wizard_finish":
-            self.wizard_finish()
+            return self.wizard_finish()
         else:
             log.warning("Unknown command: %s (allowed: login, login_done, refresh, check)", cmd)
+        return ""
 
     def _verify_browser_only(self) -> dict | None:
         try:
@@ -1494,10 +1574,14 @@ class Service:
                 cmd = None
             if cmd == "__stop__":
                 break
+            asked, handled = cmd, False
             try:
                 cmd, next_check = self._tick(cmd, next_check)
+                if cmd and cmd != asked and not self._op_begin(cmd) and self.op["action"] == cmd:
+                    cmd = None      # the user has just pressed the same button: that command comes next
                 self._deliver_notice()
                 if cmd:
+                    handled = cmd == asked
                     self.handle(cmd)
                 elif time.time() >= next_check and not self.browser.login_active():
                     self.check()
@@ -1506,6 +1590,8 @@ class Service:
                 log.error("Unexpected error (%s)", err.__class__.__name__)
                 self.set_status("error", self.t("internal_error", err=err.__class__.__name__))
                 next_check = time.time() + self.interval
+            if asked and not handled:       # displaced by the sign-in time limit, or an error before it ran
+                self._op_end("finish" if asked == "wizard_finish" else asked, "internal")
         log.info("Service stopping")
         self.browser.stop_login()
         server.shutdown()
