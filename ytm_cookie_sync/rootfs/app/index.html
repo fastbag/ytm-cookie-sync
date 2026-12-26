@@ -211,10 +211,21 @@ const MSG_STEP = {save_token:'token', save_email:'email', install_po:'po', start
 let inflight = null, op = null, wizHtml = null, followed = false;
 const drafts = {}, READ_TIMEOUT = 40000, ACTION_TIMEOUT = 120000;
 function busyAction(){ return inflight || (op?.state === 'running' ? op.action : null); }
-function takeOp(next){
-  if (!next || (op && next.seq < op.seq)) return;     // an older answer that arrives late
+// known: what this page had already seen when it asked. A lower number than that comes from a restarted app.
+function takeOp(next, known = 0){
+  if (!next || (op && next.seq < op.seq && next.seq >= known)) return;    // an older answer that arrives late
   if (op && next.seq !== op.seq) wizMsg = {};
   op = next;
+}
+// A lost status request says nothing about the action: it stays shown and locked. Only when the app
+// has not answered for the whole time limit is the user told so.
+let lost = null;
+function lostContact(){
+  if (op?.state !== 'running') { op = null; return; }
+  if (!lost) lost = setTimeout(() => {
+    lost = null;
+    if (op?.state === 'running') { wizMsg = {[MSG_STEP[op.action] || op.action]: errorText('no_answer')}; op = {...op, state:'idle'}; render(); }
+  }, ACTION_TIMEOUT);
 }
 function busyNote(a){ return `<div class="busy">${esc(L.running[a] || L.busy)}</div>`; }
 function errorText(m, detail){
@@ -418,10 +429,12 @@ function load(){
   return nextLoad;
 }
 async function loadNow(){
+  const known = op?.seq ?? 0;
   try{
     const s = await call('api/status', {cache:'no-store'}, READ_TIMEOUT);
     unavailable = false;
-    takeOp(s.op);
+    clearTimeout(lost); lost = null;
+    takeOp(s.op, known);
     lastDryRun = Boolean(s.dry_run);
     lastStatus = s;
     if (s.language && I18N[s.language] && L !== I18N[s.language]) { L = I18N[s.language]; labels(); }
@@ -449,7 +462,7 @@ async function loadNow(){
       vnc.src = 'about:blank'; vnc.style.display = 'none'; shown = false;
     }
     if (busyAction()) setTimeout(() => { if (!loading) load(); }, 1000);
-  }catch(e){ lastStatus = null; op = null; unavailable = true; renderHealth(null, true); updatePanelView(); document.getElementById('st').textContent = L.err + e; }
+  }catch(e){ lastStatus = null; lostContact(); unavailable = true; renderHealth(null, true); updatePanelView(); document.getElementById('st').textContent = L.err + e; }
 }
 renderHealth(null); load(); setInterval(() => { if (!loading) load(); }, 5000);
 </script>

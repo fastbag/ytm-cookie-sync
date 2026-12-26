@@ -278,6 +278,73 @@ test('lost connection during an action does not lock the panel', async () => {
   assert.match(p.step(3), /fehlgeschlagen\. Du kannst es erneut versuchen/);
 });
 
+test('lost status requests do not unlock a running action', async () => {
+  const p = panel({steps:{signin:'missing'}});
+  await settle();
+  p.data.reply = async () => ({ok:true, op:p.op('running', 'login')});
+  await p.run("setup('login')");
+  p.data.down = true;
+  for (let i = 0; i < 3; i++) {
+    await p.run('load()');
+    assert.match(p.step(5), /class="busy"/);
+    assert.equal((p.steps().match(/<button(?![^>]*disabled)/g) || []).length, 0);
+    assert.deepEqual(p.health(), ['neutral', 'Status nicht abrufbar']);
+    p.run("setup('login')"); p.run("act('login')");
+  }
+  assert.equal(p.posts.length, 1);
+  p.data.down = false;
+  await p.run('load()');
+  assert.match(p.step(5), /class="busy"/);
+  p.op('error', 'login', 'login_failed');
+  await p.run('load()');
+  assert.match(p.step(5), /class="msg"/);
+  assert.doesNotMatch(p.steps(), /class="busy"| disabled/);
+  await p.wait(130);                                    // the time limit was called off
+  assert.doesNotMatch(p.steps(), /Noch keine Antwort/);
+});
+
+test('an app that stays away unlocks after two minutes; its return clears the message', async () => {
+  const p = panel({steps:{po:'missing'}});
+  await settle();
+  p.data.reply = async () => ({ok:true, op:p.op('running', 'install_po')});
+  await p.run("setup('install_po')");
+  p.data.down = true;
+  await p.run('load()');
+  await p.wait(110);
+  await p.run('load()');
+  assert.match(p.step(2), /class="busy"/);
+  await p.wait(15);
+  assert.doesNotMatch(p.steps(), /class="busy"| disabled/);
+  assert.match(p.step(2), /Noch keine Antwort/);
+  p.data.down = false; p.data.setup.steps.po = 'ok'; p.op('done', 'install_po');
+  await p.run('load()');
+  assert.match(p.step(2), /^ok/);
+  assert.doesNotMatch(p.steps(), /class="msg"/);
+});
+
+test('a restarted app ends the display, an answer asked for earlier does not', async () => {
+  const p = panel({steps:{signin:'missing'}});
+  await settle();
+  p.op('running', 'login'); await p.run('load()');
+  p.data.status.op = {seq:0, action:null, state:'idle', message:''};
+  await p.run('load()');
+  assert.equal(p.run('busyAction()'), null);
+
+  const q = panel({steps:{signin:'missing'}}), slow = deferred();
+  await settle();
+  const old = structuredClone(q.data.status), fetch = q.context.fetch;
+  q.context.fetch = async () => { await slow.promise; return {ok:true, json:async () => old}; };
+  const read = q.run('load()');                         // asked before the click
+  q.context.fetch = fetch;
+  q.data.reply = async () => ({ok:true, op:q.op('running', 'login')});
+  q.run("setup('login')");
+  await settle();
+  slow.done(); await read;
+  assert.equal(q.run('busyAction()'), 'login');
+  await settle();
+  assert.match(q.step(5), /class="busy"/);
+});
+
 test('Music Assistant link follows the Home Assistant version', async () => {
   const top = panels => ({document:{querySelector:() => ({hass:{panels}})}});
   for (const [t, wanted] of [[top({app:{}}), '/app/'], [top({hassio:{}, app:{}}), '/app/'], [top({hassio:{}}), '/hassio/ingress/'], [{}, '/app/']]) {

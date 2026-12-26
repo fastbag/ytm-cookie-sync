@@ -2,7 +2,7 @@
 
 ## 0.4.5
 Includes everything listed under 0.4.4, which was not released on its own.
-- New: every step in YTM Login shows at once, with a spinner, that it is running, and stays locked until the app reports success or an error. An error names the reason and offers another try. This also works after reloading the page and in a second window.
+- New: every step in YTM Login shows at once, with a spinner, that it is running, and stays locked until the app reports success or an error. An error names the reason and offers another try. This also works after reloading the page, in a second window and when the connection drops for a moment.
 - Fix: double clicks no longer start anything twice. The app itself refuses a second start while the first one runs.
 - Fix: **Open Music Assistant** led to "404: Not Found" on current Home Assistant versions, which open apps under `/app/`. Older versions still get their address.
 - Fix: a sign-in window that has just been opened is no longer labelled "Sign-in finished". The button now reads "I have signed in – check now", and the panel says when it has detected the sign-in.
