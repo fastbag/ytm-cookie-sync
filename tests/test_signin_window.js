@@ -9,7 +9,8 @@ const html = fs.readFileSync(path.join(__dirname, '../ytm_cookie_sync/rootfs/app
 const source = html.match(/<script>([\s\S]*?)<\/script>/)[1];
 const settle = async () => { for (let i = 0; i < 80; i++) await Promise.resolve(); };
 
-function panel({width, height, login = false, keyboard = 0, viewOk = true}) {
+// picture: what the sign-in window shows, as one number per picture point
+function panel({width, height, login = false, keyboard = 0, viewOk = true, picture}) {
   const elements = new Map(), posts = [], timers = [], listeners = {};
   const data = {status:{status:'x', message:'', dry_run:true, login_active:login, language:'de', op:{seq:1, action:null, state:'idle', message:''}}};
   const element = id => {
@@ -25,7 +26,8 @@ function panel({width, height, login = false, keyboard = 0, viewOk = true}) {
   Object.defineProperty(vnc, 'clientWidth', {get:() => window.innerWidth});
   Object.defineProperty(vnc, 'clientHeight', {get:() => vnc.style.height ? parseFloat(vnc.style.height) : window.innerHeight - 56});
   const context = vm.createContext({window, navigator:{language:'de', maxTouchPoints:5}, location:{pathname:'/x/'}, confirm:() => true,
-    document:{getElementById:element, addEventListener:() => {}, hidden:false}, setInterval:() => 0,
+    document:{getElementById:element, addEventListener:() => {}, hidden:false, createElement:() => ({getContext:() => ({drawImage:() => {},
+      getImageData:() => ({data:Array.from({length:24 * 24 * 4}, (_, i) => picture(Math.floor(i / 4)))})})})}, setInterval:() => 0,
     setTimeout:f => timers.push(f), clearTimeout:id => { timers[id - 1] = null; },
     fetch:async (url, o = {}) => {
       if (o.method === 'POST') {
@@ -36,6 +38,7 @@ function panel({width, height, login = false, keyboard = 0, viewOk = true}) {
       return {ok:true, json:async () => structuredClone(url.endsWith('api/setup') ? {complete:true} : data.status)};
     }});
   vm.runInContext(source, context);
+  if (picture) vnc.contentDocument = {querySelector:() => ({width:390, height:640}), documentElement:{classList:{contains:() => true}}};
   const p = {element, posts, data, window, listeners, run:cmd => vm.runInContext(cmd, context),
     async tick(){ await settle(); for (const f of timers.splice(0)) if (f && !/timeout/.test(f)) f(); await settle(); },
     async load(){ await settle(); await p.run('load()'); await p.tick(); },
@@ -127,6 +130,29 @@ test('a refused size is asked for again, an accepted one is not', async () => {
     const p = panel({width:1440, height:900, login:true, viewOk});
     for (let i = 0; i < 3; i++) await p.load();
     assert.equal(p.sizes().length > 1, !viewOk);
+  }
+});
+test('taps are held back until the page is drawn and still, and never for good', async () => {
+  const page = i => i % 7 * 30;
+  let n = 0;
+  for (const [name, picture, ready, unsure] of [
+    ['drawn and still', page, 7, false], ['blank', () => 255, 60, true], ['no connection yet', undefined, 60, true],
+    ['always moving', i => page(i) + (n % 2) * 40, 60, true], ['only a text cursor blinks', i => i === 5 ? (n % 2) * 255 : page(i), 7, false],
+    ['drawn late', i => n < 20 ? 255 : page(i), 27, false]]) {
+    n = 0;
+    for (const width of [390, 1440]) {
+      const p = panel({width, height:900, login:true, picture});
+      await p.load();
+      if (width === 390) p.run("setView('full')");
+      assert.equal(p.element('wait').style.display, 'flex');
+      let steps = 0;
+      for (n = 0; p.element('wait').style.display !== 'none' && steps < 100; steps++) { n = steps; await p.tick(); }
+      assert.ok(Math.abs(steps - ready) <= 2, `${name}: ${steps} steps`);
+      assert.equal(p.run('unsure'), unsure, name);
+      assert.equal(p.run('openText() === L.v_slow'), unsure, name);
+      p.run('setView(null)');
+      assert.equal(p.element('wait').style.display, 'none');
+    }
   }
 });
 test('the window closes when the sign-in ends', async () => {

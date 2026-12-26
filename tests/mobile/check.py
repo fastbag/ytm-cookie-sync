@@ -66,7 +66,7 @@ def settled():
         return good and g
     page.wait_for_timeout(500)
     g = until(same)
-    page.wait_for_timeout(max(0, 2000 - (time.time() - opened) * 1000))     # Chromium ignores input until a new page is drawn
+    until(lambda: not panel().locator("#wait").is_visible(), 20)       # the user is told to wait, so the test does too
     return g
 
 
@@ -168,7 +168,6 @@ PHONES = {"phones": [(320, 568, "iPhone SE 1"), (375, 667, "iPhone SE"), (390, 7
           "android": [(360, 700, "Android small"), (412, 840, "Pixel")], "desktop": []}[profile]
 touch = profile != "desktop"
 moved: dict = {}
-opened = 0.0
 label, size = "", (0, 0)
 
 with sync_playwright() as p:
@@ -188,9 +187,8 @@ with sync_playwright() as p:
     page.goto(URL)
     page.wait_for_timeout(1000)
     start()
-    until(events, 30)
-    opened = time.time()
     until(lambda: vnc() and geometry(), 30)
+    check("a note asks to wait until the page is ready", panel().locator("#wait").is_visible(), panel().locator("#wait").inner_text())
 
     if touch:
         check("starting the sign-in opens the full view", panel().locator("#viewer.full").count() == 1)

@@ -15,10 +15,12 @@ import socket
 import socketserver
 import sys
 import threading
+import time
 
 sys.path.insert(0, "/app")
 PREFIX = "/api/hassio_ingress/synthetic-ingress-token"
 events: list = []
+slow = [0]      # seconds the sign-in page takes to answer
 SIGNIN = (Path(__file__).parent / "signin.html").read_bytes()
 SHELL = b"""<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <style>html,body{margin:0;height:100%;overflow:hidden}header{height:56px;box-sizing:border-box;padding:16px;font:20px sans-serif;background:#03a9f4;color:#fff}
@@ -38,6 +40,7 @@ class Site(http.server.BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
+        time.sleep(slow[0])
         self.reply(SIGNIN)
 
     def do_POST(self):
@@ -58,6 +61,9 @@ class Front(socketserver.BaseRequestHandler):
         if not path.startswith(PREFIX.encode() + b"/"):
             if path == b"/lab/events":
                 body = json.dumps(events).encode()
+            elif path.startswith(b"/lab/slow/"):
+                slow[0] = int(path.rsplit(b"/", 1)[1])
+                body = b"[]"
             elif path == b"/lab/clear":
                 events.clear()
                 body = b"[]"

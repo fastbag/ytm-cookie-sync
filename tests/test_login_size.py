@@ -81,12 +81,13 @@ class EndpointTests(unittest.TestCase):
         self.browser.resize_login.assert_called_with(390, 584)
 
     def test_everything_else_is_refused(self):
-        good = '{"width": 390, "height": 584}'
         for body, headers, status in (
                 ('{"width": "390", "height": 584}', {}, 400), ('{"width": 390.5, "height": 584}', {}, 400),
                 ('{"width": true, "height": 584}', {}, 400), ('{"width": 390}', {}, 400), ("[390, 584]", {}, 400),
-                ("not json", {}, 400), ("", {}, 400), (good, {"Content-Type": "text/plain"}, 415),
-                (good, {"Origin": "https://example.invalid"}, 403), (good, {"Sec-Fetch-Site": "cross-site"}, 403)):
+                ("not json", {}, 400), ("", {}, 400),
+                # Refused before the body is read. Sent without one: Windows may cut such a connection before the answer arrives.
+                ("", {"Content-Type": "text/plain"}, 415), ("", {"Origin": "https://example.invalid"}, 403),
+                ("", {"Sec-Fetch-Site": "cross-site"}, 403)):
             with self.subTest(body=body, headers=headers):
                 self.assertEqual(self.post(body, **headers)[0], status)
         self.browser.resize_login.assert_not_called()

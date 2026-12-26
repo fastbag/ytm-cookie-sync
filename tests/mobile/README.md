@@ -10,5 +10,7 @@ docker run -d --name ytm-lab --network none --shm-size 512m -v "$PWD/tests/mobil
 docker run --rm --network container:ytm-lab --ipc host -v "$PWD/tests/mobile:/lab:ro" -v /tmp:/out ytm:browsers python3 -u /lab/check.py webkit phones /out
 ```
 
+`ready.py webkit phone` taps the very moment the panel says the page is ready, also with slow pages.
+
 Profiles: `phones`, `android`, `desktop`; engines: `webkit`, `chromium`. Start a new `ytm-lab` for every run.
 The on-screen keyboard is only imitated (reported viewport height, text input); a real iPhone has to confirm it.

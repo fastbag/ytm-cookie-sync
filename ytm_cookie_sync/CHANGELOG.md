@@ -3,10 +3,14 @@
 ## 0.4.6
 - Fix: on phones the sign-in window showed only the left part of the page. The app's browser now takes the size of your screen, so Google shows its phone layout, upright and lying.
 - New: on small screens the sign-in window covers the whole panel, with buttons for back, keyboard, smaller, larger and done. The tapped field stays visible above the keyboard, and swiping scrolls. **Back** returns to the panel; the sign-in goes on and can be opened again.
-- On tablets and narrow computer windows the sign-in window is no longer cut off. From 1280 pixels on it is unchanged.
+- Fix: the first tap or click could get lost while the sign-in page was still loading. A note now asks you to wait until the page is drawn. If that takes longer than 15 seconds, the window is released with the remark that a tap may have to be repeated. This covers opening the window, not every later page change inside it.
+- On tablets and narrow computer windows the sign-in window is no longer cut off. From 1280 pixels on its size is unchanged.
+- Checked with WebKit (the engine of Safari) and Chromium in phone, tablet and computer sizes, with a made-up sign-in page. Not checked: a real iPhone with its on-screen keyboard, and Google's real page.
 - Options, stored data and the sign-in are kept. To go back to 0.4.5, restore this app from the backup Home Assistant offers with the update.
 - DE: Am Handy war nur der linke Teil der Anmeldeseite zu sehen. Der App-Browser übernimmt jetzt die Größe deines Displays, Google zeigt dadurch seine Handyansicht, hoch und quer.
 - DE: Auf kleinen Displays füllt das Anmeldefenster das ganze Panel, mit Knöpfen für Zurück, Tastatur, kleiner, größer und fertig. Das angetippte Feld bleibt über der Tastatur sichtbar, Wischen scrollt. **Zurück** führt zum Panel, die Anmeldung läuft weiter und lässt sich wieder öffnen.
+- DE: Der erste Tipp konnte verloren gehen, solange die Anmeldeseite noch lud. Jetzt bittet ein Hinweis zu warten, bis die Seite gezeichnet ist. Dauert das länger als 15 Sekunden, wird das Fenster mit dem Hinweis freigegeben, einen Tipp notfalls zu wiederholen. Das gilt für das Öffnen des Fensters, nicht für jeden späteren Seitenwechsel darin.
+- DE: Geprüft mit WebKit (der Technik von Safari) und Chromium in Handy-, Tablet- und Computergrößen, mit einer erfundenen Anmeldeseite. Nicht geprüft: ein echtes iPhone mit seiner Bildschirmtastatur und die echte Google-Seite.
 - DE: Einstellungen, Daten und Anmeldung bleiben erhalten. Zurück zu 0.4.5 geht es mit der Sicherung, die Home Assistant beim Update anbietet.
 
 ## 0.4.5

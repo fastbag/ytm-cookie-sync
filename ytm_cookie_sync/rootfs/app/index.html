@@ -16,6 +16,8 @@
   pre{white-space:pre-wrap;margin:4px 0;font-size:12px}
   iframe{display:block;border:0;width:100%;height:calc(100vh - 56px);background:#000}
   #viewer,#reopen{display:none}
+  #stage{position:relative}
+  #wait{display:none;position:absolute;inset:0;z-index:1;align-items:flex-start;justify-content:center;padding:24px 12px;background:rgba(0,0,0,.6)}
   #bar{display:none;gap:6px;align-items:center;padding:6px 8px;background:#1c1c1c}
   #bar button{flex:0 1 auto;min-height:38px;padding:4px 10px;white-space:nowrap}
   #v_out,#v_in{min-width:38px;font-size:20px;line-height:1}
@@ -26,7 +28,7 @@
   #viewer.full{position:fixed;left:0;right:0;top:0;height:100%;z-index:10;flex-direction:column;background:#000;box-shadow:0 0 0 100vmax #000}
   .full #bar{display:flex}
   .full #v_msg{display:block}
-  .full #stage{flex:1;min-height:0;position:relative;overflow:hidden}
+  .full #stage{flex:1;min-height:0;overflow:hidden}
   .full iframe{position:absolute;left:0}
   @media(max-width:350px){#bar{gap:4px;padding:6px 5px}#bar button{padding:4px 8px;font-size:13px}#bar #v_out,#bar #v_in{min-width:32px;font-size:18px}}
   @media(max-height:500px) and (orientation:landscape){
@@ -97,7 +99,7 @@
     </div>
     <div id="v_msg" role="status"></div>
   </div>
-  <div id="stage"><iframe id="vnc" title="browser"></iframe></div>
+  <div id="stage"><iframe id="vnc" title="browser"></iframe><div id="wait" role="status"><div class="busy" id="wait_text"></div></div></div>
 </div>
 <script>
 const I18N = {
@@ -144,6 +146,8 @@ const I18N = {
        login_away:'The sign-in is not finished yet. Continue with "Open sign-in window" at the top.',
        open_window:'Open sign-in window', v_back:'‹ Back', v_keys:'Keyboard', v_done:'Done', v_in:'Larger', v_out:'Smaller',
        v_hint:'Tap a field, then "Keyboard". Swipe to scroll.',
+       v_wait:'The sign-in page is loading … please do not tap yet.',
+       v_slow:'The page may still be loading. If a tap does nothing, wait a moment and tap again.',
        login_detected:'Sign-in detected. It is checked automatically in less than a minute; you need not click anything.',
        op_done:'Finished. The result is in the status line.', retry:'You can try again.',
        failed:'The request failed.', no_answer:'No answer yet. Check the status, then try again if needed.', internal:'An unexpected error occurred.',
@@ -207,6 +211,8 @@ const I18N = {
        login_away:'Die Anmeldung ist noch nicht abgeschlossen. Oben über „Anmeldefenster öffnen“ geht es weiter.',
        open_window:'Anmeldefenster öffnen', v_back:'‹ Zurück', v_keys:'Tastatur', v_done:'Fertig', v_in:'Größer', v_out:'Kleiner',
        v_hint:'Feld antippen, dann „Tastatur“. Wischen scrollt.',
+       v_wait:'Die Anmeldeseite lädt … bitte noch nicht tippen.',
+       v_slow:'Die Seite lädt vielleicht noch. Reagiert ein Tipp nicht, kurz warten und noch einmal tippen.',
        login_detected:'Anmeldung erkannt. Sie wird in weniger als einer Minute automatisch geprüft, du musst nichts anklicken.',
        op_done:'Fertig. Das Ergebnis steht in der Statuszeile.', retry:'Du kannst es erneut versuchen.',
        failed:'Die Anfrage ist fehlgeschlagen.', no_answer:'Noch keine Antwort. Prüfe den Status und versuche es bei Bedarf erneut.', internal:'Ein unerwarteter Fehler ist aufgetreten.',
@@ -373,7 +379,7 @@ const DESKTOP = 1280;                   // from this width on the window has its
 let view = null, zoom = 3, openWhenReady = false, whole = null, tapY = 0, swipe = null;
 let sentSize = null, sizing = false, sizeTimer;
 function small(){ return window.innerWidth < 800 || window.innerHeight < 500; }
-function openText(){ return lastStatus?.login_detected ? L.login_detected : small() ? L.login_away : L.login_open; }
+function openText(){ return lastStatus?.login_detected ? L.login_detected : view && unsure ? L.v_slow : small() ? L.login_away : L.login_open; }
 function vncPage(){ try { return vnc.contentDocument; } catch(e) { return null; } }
 function setView(next){
   if (next === view) return;
@@ -388,7 +394,48 @@ function setView(next){
     vnc.onload = vncLoaded;
     vnc.src = base + 'vnc.html?autoconnect=1&resize=' + mode + '&reconnect=1&path=' + encodeURIComponent(p);
   } else { vnc.onload = null; vnc.src = 'about:blank'; }
+  waitForPage(Boolean(next));
   renderViewer(); layout();
+}
+// The app browser drops input until it has drawn a new page, and it cannot be asked (no remote debugging, on
+// purpose). What can be seen is the picture: usable once the page area is not blank and has been still for a
+// moment. Until then a note takes the taps. It always goes away; if in doubt, the hint says so instead.
+const STILL = 1500, WAIT_MAX = 15000, SAMPLE = 24;
+let waitTimer, waiting = false, unsure = false;
+function picture(){
+  const page = vncPage(), screen = page?.querySelector?.('#noVNC_container canvas');
+  if (!screen?.width || !page.documentElement.classList.contains('noVNC_connected')) return null;
+  const small = document.createElement('canvas'), top = Math.min(150, screen.height / 2);   // below the browser's own bars
+  small.width = small.height = SAMPLE;
+  const c = small.getContext('2d', {willReadFrequently:true});
+  c.drawImage(screen, 0, top, screen.width, screen.height - top, 0, 0, SAMPLE, SAMPLE);
+  return c.getImageData(0, 0, SAMPLE, SAMPLE).data;
+}
+function changed(a, b){       // more than a blinking text cursor
+  let n = 0;
+  for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i+1] - b[i+1]) + Math.abs(a[i+2] - b[i+2]) > 24) n++;
+  return n > 4;
+}
+function blank(a){ return !a.some((v, i) => Math.abs(v - a[i % 4]) > 6); }
+function waitForPage(on){
+  clearTimeout(waitTimer);
+  waiting = on; unsure = false;
+  document.getElementById('wait').style.display = on ? 'flex' : 'none';
+  if (!on) return;
+  document.getElementById('wait_text').textContent = L.v_wait;
+  let last = null, still = 0, spent = 0;
+  const STEP = 250;
+  const look = () => {
+    let now = null;
+    try { now = picture(); } catch(e) { /* counts as not ready */ }
+    still = now && last && !blank(now) && !changed(now, last) ? still + STEP : 0;
+    last = now; spent += STEP;
+    if (still < STILL && spent < WAIT_MAX) { waitTimer = setTimeout(look, STEP); return; }
+    waiting = false; unsure = still < STILL;
+    document.getElementById('wait').style.display = 'none';
+    updatePanelView();
+  };
+  waitTimer = setTimeout(look, STEP);
 }
 function syncView(){
   if (!lastStatus?.login_active) { if (!busyAction()) openWhenReady = false; return setView(null); }
@@ -405,9 +452,10 @@ function renderViewer(){
   if (view !== 'full') return;
   document.getElementById('v_done').disabled = Boolean(busy);
   document.getElementById('v_keys').style.display = 'ontouchstart' in window || navigator.maxTouchPoints ? '' : 'none';
+  document.getElementById('v_keys').disabled = waiting;
   document.getElementById('v_out').disabled = zoom === 0;
   document.getElementById('v_in').disabled = zoom === ZOOM.length - 1;
-  document.getElementById('v_msg').textContent = busy ? L.running[busy] || L.busy : lastStatus?.login_detected ? L.login_detected : L.v_hint;
+  document.getElementById('v_msg').textContent = busy ? L.running[busy] || L.busy : lastStatus?.login_detected ? L.login_detected : unsure ? L.v_slow : L.v_hint;
 }
 // The part of the panel that is really visible. On phones the keyboard covers a page without
 // resizing it; only the outermost window (Home Assistant) knows about that.
