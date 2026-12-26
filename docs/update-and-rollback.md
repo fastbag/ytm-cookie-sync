@@ -2,6 +2,8 @@
 
 *(Deutsch weiter unten)*
 
+**0.4.5 → 0.4.6** changes only how the sign-in window is shown. Nothing that is stored changes, and the way back is the one described here, to 0.4.5.
+
 ## What an update touches
 | | 0.4.3 → 0.4.5 |
 |---|---|
@@ -49,6 +51,8 @@ Not tried with 0.4.5: real Google accounts, Home Assistant on an aarch64 device.
 ---
 
 # Update auf 0.4.5 und der Weg zurück
+
+**0.4.5 → 0.4.6** ändert nur die Darstellung des Anmeldefensters. An den gespeicherten Daten ändert sich nichts, und der Weg zurück ist der hier beschriebene, dann zu 0.4.5.
 
 ## Was ein Update berührt
 | | 0.4.3 → 0.4.5 |

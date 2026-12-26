@@ -58,6 +58,8 @@ PROFILE_DIR = "/data/chromium"
 VNC_PORT = 5900
 HTTP_PORT = 8099
 LOGIN_DISPLAY = ":99"
+LOGIN_SIZE = (1280, 900)            # largest size of the sign-in window, and the one it opens with
+LOGIN_SIZE_MIN = (240, 240)
 INGRESS_PROXY_IP = "172.30.32.2"
 NOVNC_DIR = "/usr/share/novnc"
 MA_POLL = 15                        # seconds: Music Assistant restart detection
@@ -487,6 +489,7 @@ class Browser:
     def __init__(self, language: str) -> None:
         self.lock = threading.Lock()
         self.login_procs: list[subprocess.Popen] = []
+        self.size_lock = threading.Lock()
         self._login_owns_lock = False
         self.login_started = 0.0
         self.ua = user_agent()
@@ -524,7 +527,8 @@ class Browser:
         try:
             _remove_stale_locks()
             env = dict(os.environ, DISPLAY=LOGIN_DISPLAY)
-            xvfb = subprocess.Popen(["Xvfb", LOGIN_DISPLAY, "-screen", "0", "1280x900x24", "-nolisten", "tcp"],
+            width, height = LOGIN_SIZE
+            xvfb = subprocess.Popen(["Xvfb", LOGIN_DISPLAY, "-screen", "0", f"{width}x{height}x24", "-nolisten", "tcp"],
                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             started.append(xvfb)
             time.sleep(1.5)
@@ -535,7 +539,7 @@ class Browser:
             # deliberately WITHOUT remote debugging: a normal browser for the Google sign-in
             chrome = subprocess.Popen(
                 _as_chrome_user([chromium_bin(), *self.flags, f"--user-agent={self.ua}",
-                                 "--window-position=0,0", "--window-size=1280,900", "--start-maximized", url]),
+                                 "--window-position=0,0", f"--window-size={width},{height}", "--start-maximized", url]),
                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env)
             started.append(chrome)
             self.login_procs = started
@@ -548,6 +552,25 @@ class Browser:
                 self.login_procs = []
                 self._release_login_lock()
             raise
+
+    def resize_login(self, width: int, height: int) -> bool:
+        """Fit the sign-in window to the screen it is shown on, so that pages use their phone layout."""
+        width, height = (max(low, min(high, value))
+                         for low, high, value in zip(LOGIN_SIZE_MIN, LOGIN_SIZE, (width, height)))
+        with self.size_lock:
+            if not self.login_active():
+                return False
+            script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "screen.py")
+            try:
+                done = subprocess.run(_as_chrome_user([sys.executable, script, str(width), str(height)]),
+                                      env={"DISPLAY": LOGIN_DISPLAY, "PATH": os.environ.get("PATH", os.defpath)}, timeout=30,
+                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            except (OSError, subprocess.SubprocessError) as err:
+                log.warning("Sign-in window size not changed (%s)", err.__class__.__name__)
+                return False
+            if done.returncode:
+                log.warning("Sign-in window size not changed to %dx%d", width, height)
+            return done.returncode == 0
 
     def _release_login_lock(self) -> None:
         if self._login_owns_lock:
@@ -745,28 +768,43 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             nonce = self.headers.get("X-YTM-Setup-Token", "")
             if not nonce.isascii() or not secrets.compare_digest(nonce, self.service.setup_nonce):
                 return self.send_error(403)
-            if self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower() != "application/json":
-                return self.send_error(415)
-            try:
-                raw_size = self.headers.get("Content-Length", "")
-                if not raw_size.isascii() or not raw_size.isdecimal():
-                    return self.send_error(400)
-                size = int(raw_size)
-                if size > 8192:
-                    return self.send_error(413)
-                raw = self.rfile.read(size)
-                if len(raw) != size:
-                    return self.send_error(400)
-                body = json.loads(raw)
-                if not isinstance(body, dict):
-                    return self.send_error(400)
-            except (ValueError, OSError):
-                return self.send_error(400)
+            body = self._json_body()
+            if body is None:
+                return None
             return self._json({**self.service.setup_action(action, body), "op": self.service.op})
+        if path == "/api/view":
+            body = self._json_body()
+            if body is None:
+                return None
+            size = [body.get("width"), body.get("height")]
+            if any(type(value) is not int for value in size):
+                return self.send_error(400)
+            return self._json({"ok": self.service.browser.resize_login(*size)})
         if path in ("/api/login", "/api/login_done", "/api/refresh", "/api/check"):
             action = path.rsplit("/", 1)[-1]
             return self._json({**self.service.request_command(action), "op": self.service.op})
         self.send_error(404)
+
+    def _json_body(self) -> dict | None:
+        """The JSON object of a POST request, or None after answering with an error."""
+        error, body = 400, None
+        if self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower() != "application/json":
+            error = 415
+        else:
+            try:
+                raw_size = self.headers.get("Content-Length", "")
+                size = int(raw_size) if raw_size.isascii() and raw_size.isdecimal() else -1
+                if size > 8192:
+                    error = 413
+                elif size >= 0:
+                    raw = self.rfile.read(size)
+                    body = json.loads(raw) if len(raw) == size else None
+            except (ValueError, OSError):
+                pass
+        if isinstance(body, dict):
+            return body
+        self.send_error(error)
+        return None
 
     def _json(self, obj):
         body = json.dumps(obj, ensure_ascii=False).encode()

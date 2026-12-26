@@ -1,6 +1,6 @@
 # YTM Cookie Sync
 
-**Version 0.4.5** · [Changelog](ytm_cookie_sync/CHANGELOG.md)
+**Version 0.4.6** · [Changelog](ytm_cookie_sync/CHANGELOG.md)
 
 <img src="ytm_cookie_sync/logo.png" alt="YTM Cookie Sync icon: music note and cookie surrounded by sync arrows" width="160" height="160">
 
@@ -94,7 +94,7 @@ The guided setup is for fresh installations; existing active users keep their cu
 2. Install/start the **YT Music PO Token Generator** only after you confirm the request.
 3. In Music Assistant as **admin**, create a long-lived access token via **Settings → Profile → Long-lived access tokens**. Enter it in the wizard and verify the displayed MA target. The integration token is insufficient.
 4. Save the e-mail address of your Premium account.
-5. Sign in in the browser panel, confirming on your phone if required. Sign-in itself does not activate the provider.
+5. Sign in in the browser panel, confirming on your phone if required. Sign-in itself does not activate the provider. On a phone the sign-in window covers the panel: tap a field, then **Keyboard**; **‹ Back** returns to the panel without ending the sign-in.
 6. Confirm **Activate** once you have signed into the intended account. Music Assistant validates the provider update; test mode is disabled only on success.
 7. Check that YouTube Music plays in Music Assistant.
 
@@ -253,7 +253,7 @@ Der neue Assistent ist für Neueinrichtungen gedacht; bestehende aktive Installa
 2. Den offiziellen **YT Music PO Token Generator** nur nach deiner Bestätigung installieren/starten.
 3. In Music Assistant als **Admin** ein Langzeit-Zugriffstoken unter **Einstellungen → Profil → Langzeit-Zugriffstoken** erstellen und in den Assistenten einfügen. Angezeigtes MA-Ziel prüfen; das Token der HA-Integration reicht nicht.
 4. E-Mail-Adresse des Premium-Kontos speichern.
-5. Im Browser anmelden, ggf. auf dem Handy bestätigen. Allein dadurch wird der Provider nicht aktiviert.
+5. Im Browser anmelden, ggf. auf dem Handy bestätigen. Allein dadurch wird der Provider nicht aktiviert. Am Handy füllt das Anmeldefenster das ganze Panel: Feld antippen, dann **Tastatur**; **‹ Zurück** führt zum Panel, ohne die Anmeldung zu beenden.
 6. **Aktivieren** ausdrücklich bestätigen, wenn das richtige Konto angemeldet ist. Music Assistant prüft die Änderung; erst bei Erfolg wird der Testmodus ausgeschaltet.
 7. Wiedergabe in Music Assistant prüfen.
 

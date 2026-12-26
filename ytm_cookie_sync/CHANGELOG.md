@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.6
+- Fix: on phones the sign-in window showed only the left part of the page. The app's browser now takes the size of your screen, so Google shows its phone layout, upright and lying.
+- New: on small screens the sign-in window covers the whole panel, with buttons for back, keyboard, smaller, larger and done. The tapped field stays visible above the keyboard, and swiping scrolls. **Back** returns to the panel; the sign-in goes on and can be opened again.
+- On tablets and narrow computer windows the sign-in window is no longer cut off. From 1280 pixels on it is unchanged.
+- Options, stored data and the sign-in are kept. To go back to 0.4.5, restore this app from the backup Home Assistant offers with the update.
+- DE: Am Handy war nur der linke Teil der Anmeldeseite zu sehen. Der App-Browser übernimmt jetzt die Größe deines Displays, Google zeigt dadurch seine Handyansicht, hoch und quer.
+- DE: Auf kleinen Displays füllt das Anmeldefenster das ganze Panel, mit Knöpfen für Zurück, Tastatur, kleiner, größer und fertig. Das angetippte Feld bleibt über der Tastatur sichtbar, Wischen scrollt. **Zurück** führt zum Panel, die Anmeldung läuft weiter und lässt sich wieder öffnen.
+- DE: Einstellungen, Daten und Anmeldung bleiben erhalten. Zurück zu 0.4.5 geht es mit der Sicherung, die Home Assistant beim Update anbietet.
+
 ## 0.4.5
 Includes everything listed under 0.4.4, which was not released on its own.
 - New: every step in YTM Login shows at once, with a spinner, that it is running, and stays locked until the app reports success or an error. An error names the reason and offers another try. This also works after reloading the page, in a second window and when the connection drops for a moment.

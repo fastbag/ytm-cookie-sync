@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Testanmeldung</title>
+<style>
+/* Laid out like the real thing: two columns in a wide window, one column below 840 px. */
+*{box-sizing:border-box}body{margin:0;background:#f0f4f9;font:16px/1.5 sans-serif;color:#1f1f1f}
+main{max-width:1040px;margin:12vh auto 0;padding:36px;background:#fff;border-radius:28px;display:grid;grid-template-columns:1fr 1fr;gap:48px}
+h1{font-size:36px;font-weight:400;margin:0}input{width:100%;height:54px;font-size:16px;padding:0 14px;border:1px solid #747775;border-radius:4px;margin:8px 0}
+.row{display:flex;justify-content:flex-end}button{height:40px;padding:0 24px;border:0;border-radius:20px;background:#0b57d0;color:#fff;font-size:14px}
+@media(max-width:840px){body{background:#fff}main{grid-template-columns:1fr;gap:12px;margin:0;padding:24px;border-radius:0}h1{font-size:28px}}
+#far{height:900px;padding:24px;background:linear-gradient(#fff,#9cf)}
+</style>
+<main><div><h1>Anmelden (Test)</h1><p>Erfundene Seite, kein Konto</p></div>
+<form onsubmit="send('submit');return false"><input id="email" placeholder="E-Mail"><input id="pw" type="password" placeholder="Passwort">
+<div class="row"><button id="next">Weiter</button></div></form></main>
+<div id="far">Ende der Seite</div>
+<script>
+const box = e => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; };
+function send(what, more){
+  fetch('/ev', {method:'POST', body: JSON.stringify({what, w:innerWidth, h:innerHeight, outer:[outerWidth, outerHeight], ratio:devicePixelRatio,
+    top: outerHeight - Math.round(innerHeight * devicePixelRatio), scroll: Math.round(scrollY), doc: document.documentElement.scrollWidth, email: email.value, pwlen: pw.value.length, focus: document.activeElement.id,
+    at: {email: box(email), pw: box(pw), next: box(next)}, ...more})});
+}
+const email = document.getElementById('email'), pw = document.getElementById('pw'), next = document.getElementById('next');
+addEventListener('mousedown', e => send('down', {x:e.clientX, y:e.clientY, button:e.button, on:e.target.id}));
+addEventListener('input', () => send('input')); addEventListener('focusin', () => send('focus'));
+let t; for (const n of ['resize','scroll']) addEventListener(n, () => { clearTimeout(t); t = setTimeout(() => send(n), 150); });
+send('load');
+</script></html>

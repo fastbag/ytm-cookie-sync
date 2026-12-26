@@ -7,6 +7,7 @@ on:
       - codex/ytm-042-status
       - claude/ytm-043-cache
       - claude/ytm-045-release
+      - claude/ytm-046-mobile
 
 permissions:
   contents: read
@@ -33,7 +34,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - name: Test manual setup and legacy controls in actual panel JavaScript
-        run: node --test tests/test_manual_panel.js tests/test_feedback_panel.js
+        run: node --test tests/test_manual_panel.js tests/test_feedback_panel.js tests/test_signin_window.js
       - name: Build the unchanged Home Assistant add-on image
         run: |
           set -eu
@@ -53,16 +54,19 @@ jobs:
           test -n "$version"
           docker run --rm --network none --entrypoint python3 -e PYTHONPATH=/app ytm-cookie-sync:ci \
             -c 'import sys, ytm_sync; assert ytm_sync.BUILD_VERSION == sys.argv[1], ytm_sync.BUILD_VERSION' "$version"
-      - name: Update from 0.4.3 and back with the same data
+      - name: Update from 0.4.3 and 0.4.5 and back with the same data
         run: |
           set -eu
-          mkdir "$RUNNER_TEMP/old"
-          git archive 6660b3df60cced315abb53d2193881dcca2e982c ytm_cookie_sync | tar -x -C "$RUNNER_TEMP/old"
-          base="$(awk -v key="$ARCH:" '$1 == key {gsub(/"/,"",$2); print $2}' "$RUNNER_TEMP/old/ytm_cookie_sync/build.yaml")"
-          test -n "$base"
-          docker build --build-arg "BUILD_FROM=$base" -t ytm-cookie-sync:old "$RUNNER_TEMP/old/ytm_cookie_sync"
           version="$(awk '$1 == "version:" {gsub(/"/,"",$2); print $2}' ytm_cookie_sync/config.yaml)"
-          bash tests/image_update.sh ytm-cookie-sync:old 0.4.3 ytm-cookie-sync:ci "$version"
+          for old in 0.4.3=6660b3df60cced315abb53d2193881dcca2e982c 0.4.5=b1dd2d16d5824cda4f03bc9151e9b9285423e87a; do
+            dir="$RUNNER_TEMP/old-${old%%=*}"
+            mkdir "$dir"
+            git archive "${old#*=}" ytm_cookie_sync | tar -x -C "$dir"
+            base="$(awk -v key="$ARCH:" '$1 == key {gsub(/"/,"",$2); print $2}' "$dir/ytm_cookie_sync/build.yaml")"
+            test -n "$base"
+            docker build --build-arg "BUILD_FROM=$base" -t "ytm-cookie-sync:${old%%=*}" "$dir/ytm_cookie_sync"
+            bash tests/image_update.sh "ytm-cookie-sync:${old%%=*}" "${old%%=*}" ytm-cookie-sync:ci "$version"
+          done
       - name: Render completed status overview in actual offline Chromium
         run: |
           docker run --rm -i --network none --entrypoint python3 ytm-cookie-sync:ci - <<'PY'
@@ -153,6 +157,10 @@ jobs:
               old = list(browser.login_procs)
               assert len(old) == 3 and all(p.poll() is None for p in old)
               print("Initial Chromium/Xvfb and VNC handshake succeeded", flush=True)
+              for size in ((390, 584), (844, 400), (240, 240), (1280, 900)):
+                  assert browser.resize_login(*size), f"Sign-in window did not take {size}"
+              await_vnc(browser)
+              print("Sign-in window took phone, landscape and full size", flush=True)
 
               # Simulate Chromium closing independently of the add-on panel.
               old[-1].send_signal(signal.SIGINT)

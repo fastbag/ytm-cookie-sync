@@ -14,7 +14,28 @@
   #st b{color:#fff}
   details{padding:4px 10px;background:#161616}
   pre{white-space:pre-wrap;margin:4px 0;font-size:12px}
-  iframe{border:0;width:100%;height:calc(100vh - 56px);display:none;background:#000}
+  iframe{display:block;border:0;width:100%;height:calc(100vh - 56px);background:#000}
+  #viewer,#reopen{display:none}
+  #bar{display:none;gap:6px;align-items:center;padding:6px 8px;background:#1c1c1c}
+  #bar button{flex:0 1 auto;min-height:38px;padding:4px 10px;white-space:nowrap}
+  #v_out,#v_in{min-width:38px;font-size:20px;line-height:1}
+  #v_back{margin-right:auto}
+  #v_msg{display:none;padding:0 8px 5px;background:#1c1c1c;color:#bbb;font-size:12px}
+  #reopen{padding:10px;text-align:center;background:#16294d}
+  /* Small screens: the sign-in window covers the whole panel. Position and height come from layout(). */
+  #viewer.full{position:fixed;left:0;right:0;top:0;height:100%;z-index:10;flex-direction:column;background:#000;box-shadow:0 0 0 100vmax #000}
+  .full #bar{display:flex}
+  .full #v_msg{display:block}
+  .full #stage{flex:1;min-height:0;position:relative;overflow:hidden}
+  .full iframe{position:absolute;left:0}
+  @media(max-width:350px){#bar{gap:4px;padding:6px 5px}#bar button{padding:4px 8px;font-size:13px}#bar #v_out,#bar #v_in{min-width:32px;font-size:18px}}
+  @media(max-height:500px) and (orientation:landscape){
+    #viewer.full{flex-direction:row}
+    .full #side{flex:0 0 112px;overflow:auto;background:#1c1c1c}
+    .full #bar{flex-wrap:wrap}
+    #bar button{flex:1 1 40%}
+    #v_back,#v_keys,#v_done{flex-basis:100%!important}
+  }
   #wiz{display:none;max-width:760px;margin:16px auto;padding:0 12px}
   #wiz h2{font-size:20px;margin:6px 0 4px;color:#fff}
   #wiz .sub{color:#999;margin-bottom:14px}
@@ -48,6 +69,7 @@
 <body>
 <div id="health" data-level="neutral" role="status" aria-live="polite"></div>
 <div id="installed_version" aria-live="polite"></div>
+<div id="reopen"><button id="b_open" onclick="setView('full')"></button></div>
 <div id="wiz">
   <h2 id="w_title"></h2>
   <div class="sub" id="w_sub"></div>
@@ -64,7 +86,19 @@
 <div id="op_msg" role="status" aria-live="polite"></div>
 <div id="manual_hint" role="status"></div>
 <details><summary id="s_details"></summary><pre id="det"></pre></details>
-<iframe id="vnc" title="browser"></iframe>
+<div id="viewer">
+  <div id="side">
+    <div id="bar">
+      <button id="v_back" class="sec" onclick="setView(null)"></button>
+      <button id="v_keys" onmousedown="event.preventDefault()" onclick="toggleKeyboard()"></button>
+      <button id="v_out" class="sec" onclick="zoomBy(-1)">−</button>
+      <button id="v_in" class="sec" onclick="zoomBy(1)">+</button>
+      <button id="v_done" class="sec" onclick="act('login_done')"></button>
+    </div>
+    <div id="v_msg" role="status"></div>
+  </div>
+  <div id="stage"><iframe id="vnc" title="browser"></iframe></div>
+</div>
 <script>
 const I18N = {
   en: {login:'Start sign-in', done:'I have signed in – check now', done_closed:'Check sign-in', check:'Check now', refresh:'Renew now',
@@ -107,6 +141,9 @@ const I18N = {
          login:'Opening the sign-in window …', login_done:'Checking your sign-in …',
          finish:'Activating: sending the session to Music Assistant and checking it … this takes about a minute.', check:'Checking …', refresh:'Renewing …'},
        login_open:'The sign-in window is open further down. The sign-in is not finished yet.',
+       login_away:'The sign-in is not finished yet. Continue with "Open sign-in window" at the top.',
+       open_window:'Open sign-in window', v_back:'‹ Back', v_keys:'Keyboard', v_done:'Done', v_in:'Larger', v_out:'Smaller',
+       v_hint:'Tap a field, then "Keyboard". Swipe to scroll.',
        login_detected:'Sign-in detected. It is checked automatically in less than a minute; you need not click anything.',
        op_done:'Finished. The result is in the status line.', retry:'You can try again.',
        failed:'The request failed.', no_answer:'No answer yet. Check the status, then try again if needed.', internal:'An unexpected error occurred.',
@@ -122,7 +159,7 @@ const I18N = {
        s_email_help:'The e-mail address of your YouTube Premium account. Only used to pre-fill the sign-in page and as user name in Music Assistant.',
        email_bad:'Please enter a valid e-mail address.',
        s_signin:'Sign in to YouTube Music', s_signin_ok:'Signed in.',
-       s_signin_help:'Open the browser below, sign in to the specified Premium account, and confirm on your phone. The app detects the sign-in by itself, or you have it checked with the button; activation is separate.',
+       s_signin_help:'Open the sign-in window, sign in to the specified Premium account, and confirm on your phone. The app detects the sign-in by itself, or you have it checked with the button; activation is separate.',
        s_active:'Activate', s_active_ok:'Done – Music Assistant uses the cookies, the app watches them from now on.',
        s_active_help:'Only after your explicit confirmation: validates and updates or creates the provider in Music Assistant, then switches off test mode if successful.',
        finish:'Finish setup', unknown:'Cannot check (missing permission?): ', busy:'Please wait …',
@@ -167,6 +204,9 @@ const I18N = {
          login:'Anmeldefenster wird geöffnet …', login_done:'Anmeldung wird geprüft …',
          finish:'Wird aktiviert: Sitzung wird an Music Assistant übertragen und geprüft … das dauert etwa eine Minute.', check:'Wird geprüft …', refresh:'Wird erneuert …'},
        login_open:'Das Anmeldefenster ist weiter unten geöffnet. Die Anmeldung ist noch nicht abgeschlossen.',
+       login_away:'Die Anmeldung ist noch nicht abgeschlossen. Oben über „Anmeldefenster öffnen“ geht es weiter.',
+       open_window:'Anmeldefenster öffnen', v_back:'‹ Zurück', v_keys:'Tastatur', v_done:'Fertig', v_in:'Größer', v_out:'Kleiner',
+       v_hint:'Feld antippen, dann „Tastatur“. Wischen scrollt.',
        login_detected:'Anmeldung erkannt. Sie wird in weniger als einer Minute automatisch geprüft, du musst nichts anklicken.',
        op_done:'Fertig. Das Ergebnis steht in der Statuszeile.', retry:'Du kannst es erneut versuchen.',
        failed:'Die Anfrage ist fehlgeschlagen.', no_answer:'Noch keine Antwort. Prüfe den Status und versuche es bei Bedarf erneut.', internal:'Ein unerwarteter Fehler ist aufgetreten.',
@@ -182,7 +222,7 @@ const I18N = {
        s_email_help:'E-Mail-Adresse deines YouTube-Premium-Kontos. Wird nur auf der Anmeldeseite vorausgefüllt und als Benutzername an Music Assistant übergeben.',
        email_bad:'Bitte eine gültige E-Mail-Adresse eingeben.',
        s_signin:'Bei YouTube Music anmelden', s_signin_ok:'Angemeldet.',
-       s_signin_help:'Browser unten öffnen, mit dem angegebenen Premium-Konto anmelden und auf dem Handy bestätigen. Die App erkennt die Anmeldung selbst, oder du lässt sie mit dem Knopf prüfen; Aktivierung erfolgt separat.',
+       s_signin_help:'Anmeldefenster öffnen, mit dem angegebenen Premium-Konto anmelden und auf dem Handy bestätigen. Die App erkennt die Anmeldung selbst, oder du lässt sie mit dem Knopf prüfen; Aktivierung erfolgt separat.',
        s_active:'Aktivieren', s_active_ok:'Fertig – Music Assistant nutzt die Cookies, die App überwacht sie ab jetzt.',
        s_active_help:'Nur nach deiner ausdrücklichen Bestätigung: Provider in Music Assistant prüfen und aktualisieren oder anlegen; erst bei Erfolg wird der Testmodus ausgeschaltet.',
        finish:'Einrichtung abschließen', unknown:'Nicht prüfbar (fehlende Berechtigung?): ', busy:'Bitte warten …',
@@ -197,12 +237,16 @@ function labels(){
   document.getElementById('w_title').textContent = L.w_title;
   document.getElementById('w_sub').textContent = L.w_sub;
   document.getElementById('manual_hint').textContent = L.manual_hint;
+  document.getElementById('b_open').textContent = L.open_window;
+  for (const id of ['v_back','v_keys','v_done']) document.getElementById(id).textContent = L[id];
+  for (const id of ['v_in','v_out']) document.getElementById(id).title = document.getElementById(id).ariaLabel = L[id];
+  document.getElementById('v_done').title = L.done;
 }
 labels();
 // ingress base path (…/api/hassio_ingress/<token>/)
 const base = location.pathname.replace(/[^/]*$/, '');
 const vnc = document.getElementById('vnc');
-let shown = false, wizard = null, wizMsg = {}, typing = false;
+let wizard = null, wizMsg = {}, typing = false;
 let manualMode = false, lastDryRun = true, setupComplete = false, lastStatus = null;
 const MSG_STEP = {save_token:'token', save_email:'email', install_po:'po', start_ma:'ma', login:'signin', login_done:'signin', finish:'active'};
 // One action at a time. inflight: clicked here and not answered yet; op: what the app itself reports,
@@ -248,6 +292,7 @@ async function call(path, options, ms){
 async function request(a, path, options){
   if (busyAction()) return;
   inflight = a; wizMsg = {}; typing = false;
+  if (a === 'login') openWhenReady = true;
   render();                                           // before anything is sent
   let r;
   try {
@@ -322,6 +367,127 @@ function renderOverview(s) {
   document.getElementById('w_steps').innerHTML = rows.map(([title, detail, ok], i) =>
     `<div class="step ${ok ? 'ok' : ''}"><div class="ic">${ok ? '✓' : i + 1}</div><div class="body"><b>${esc(title)}</b><p>${esc(detail)}</p></div></div>`).join('');
 }
+// ---- the sign-in window: null (not shown), 'inline' (below the panel) or 'full' (small screens)
+const ZOOM = [0.5, 0.65, 0.8, 1, 1.25, 1.5];
+const DESKTOP = 1280;                   // from this width on the window has its largest size, 1280x900
+let view = null, zoom = 3, openWhenReady = false, whole = null, tapY = 0, swipe = null;
+let sentSize = null, sizing = false, sizeTimer;
+function small(){ return window.innerWidth < 800 || window.innerHeight < 500; }
+function openText(){ return lastStatus?.login_detected ? L.login_detected : small() ? L.login_away : L.login_open; }
+function vncPage(){ try { return vnc.contentDocument; } catch(e) { return null; } }
+function setView(next){
+  if (next === view) return;
+  const mode = next && (next === 'inline' && window.innerWidth >= DESKTOP ? 'remote' : 'scale');
+  view = next; whole = sentSize = null; tapY = 0;
+  const viewer = document.getElementById('viewer');
+  viewer.className = next === 'full' ? 'full' : '';
+  viewer.style.display = next === 'full' ? 'flex' : next ? 'block' : 'none';
+  if (next !== 'full') { viewer.style.top = viewer.style.height = vnc.style.top = vnc.style.height = ''; }
+  if (next) {
+    const p = (base + 'websockify').replace(/^\//, '');
+    vnc.onload = vncLoaded;
+    vnc.src = base + 'vnc.html?autoconnect=1&resize=' + mode + '&reconnect=1&path=' + encodeURIComponent(p);
+  } else { vnc.onload = null; vnc.src = 'about:blank'; }
+  renderViewer(); layout();
+}
+function syncView(){
+  if (!lastStatus?.login_active) { if (!busyAction()) openWhenReady = false; return setView(null); }
+  // Only the window that started the sign-in opens it by itself: a phone that just shows
+  // the status must not take the window away from the computer in use.
+  if (small()) { if (view || openWhenReady) setView('full'); }
+  else setView('inline');
+  openWhenReady = false;
+  layout();
+}
+function renderViewer(){
+  const open = Boolean(lastStatus?.login_active), busy = busyAction();
+  document.getElementById('reopen').style.display = open && !view && small() ? 'block' : 'none';
+  if (view !== 'full') return;
+  document.getElementById('v_done').disabled = Boolean(busy);
+  document.getElementById('v_keys').style.display = 'ontouchstart' in window || navigator.maxTouchPoints ? '' : 'none';
+  document.getElementById('v_out').disabled = zoom === 0;
+  document.getElementById('v_in').disabled = zoom === ZOOM.length - 1;
+  document.getElementById('v_msg').textContent = busy ? L.running[busy] || L.busy : lastStatus?.login_detected ? L.login_detected : L.v_hint;
+}
+// The part of the panel that is really visible. On phones the keyboard covers a page without
+// resizing it; only the outermost window (Home Assistant) knows about that.
+function visiblePart(){
+  let top = 0, bottom = window.innerHeight;
+  try {
+    const v = window.top.visualViewport;
+    if (v && Math.abs(v.scale - 1) < 0.02) {
+      let y = 0;
+      for (let w = window; w !== w.top; w = w.parent) y += w.frameElement.getBoundingClientRect().top;
+      const a = Math.max(0, v.offsetTop - y), b = Math.min(bottom, v.offsetTop + v.height - y);
+      if (b - a > 120) { top = a; bottom = b; }
+    }
+  } catch(e) { /* not embedded by the same site */ }
+  return [top, bottom - top];
+}
+function layout(){
+  if (view === 'full') {
+    const [top, height] = visiblePart(), viewer = document.getElementById('viewer'), stage = document.getElementById('stage');
+    viewer.style.top = top + 'px'; viewer.style.height = height + 'px';
+    const w = stage.clientWidth, h = stage.clientHeight;
+    // With the keyboard open the sign-in window keeps its size; the part last tapped moves into view.
+    const typingNow = height < window.innerHeight - 100 || vncPage()?.activeElement?.id === 'noVNC_keyboardinput';
+    if (!typingNow || !whole || whole[0] !== w || h > whole[1]) whole = [w, h];
+    vnc.style.height = whole[1] + 'px';
+    vnc.style.top = -Math.max(0, Math.min(tapY - h / 2, whole[1] - h)) + 'px';
+  }
+  if (view) { clearTimeout(sizeTimer); sizeTimer = setTimeout(sendSize, 300); }
+}
+function wantedSize(){
+  const w = vnc.clientWidth, h = vnc.clientHeight;
+  if (!view || !w || !h) return null;
+  if (view === 'inline' && w >= DESKTOP) return [DESKTOP, 900];
+  let k = view === 'full' ? Math.max(1, 400 / h) / ZOOM[zoom] : 1;      // lying phones are too low for a page
+  k = Math.min(k, DESKTOP / w);
+  return [Math.round(w * k), Math.round(Math.min(h * k, 900))];
+}
+async function sendSize(){
+  const size = wantedSize();
+  if (!size || sizing || String(size) === String(sentSize)) return;
+  sizing = true;
+  let ok = false;
+  try {
+    ok = (await call('api/view', {method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({width:size[0], height:size[1]})}, READ_TIMEOUT)).ok;
+  } catch(e) { /* the next status read tries again */ }
+  sizing = false;
+  sentSize = ok ? size : null;
+  if (ok && String(size) !== String(wantedSize())) layout();
+}
+function zoomBy(step){ zoom = Math.max(0, Math.min(ZOOM.length - 1, zoom + step)); renderViewer(); layout(); }
+function toggleKeyboard(){ vncPage()?.getElementById('noVNC_keyboard_button')?.click(); layout(); }
+// noVNC takes a swipe for dragging the mouse, which only marks text. On a phone it means scrolling,
+// which noVNC does with two fingers: hand it on as that gesture.
+function onSwipe(e){
+  if (view !== 'full' || e.detail?.type !== 'drag') return;
+  e.stopImmediatePropagation();
+  if (e.type === 'gesturestart') swipe = e.detail;
+  if (!swipe) return;
+  e.target.dispatchEvent(new CustomEvent(e.type, {detail:{type:'twodrag', clientX:swipe.clientX, clientY:swipe.clientY,
+    magnitudeX:e.detail.clientX - swipe.clientX, magnitudeY:e.detail.clientY - swipe.clientY}}));
+}
+// noVNC unfolds its own bar over the page while connecting. In the full view only its handle shows, afterwards.
+const VNC_STYLE = `#noVNC_control_bar_anchor{visibility:hidden} .noVNC_connected #noVNC_control_bar_anchor{animation:later 0s 3s forwards}
+  @keyframes later{to{visibility:visible}} #noVNC_status.noVNC_status_normal{display:none}`;
+let listening = false;
+function vncLoaded(){
+  const page = vncPage();
+  if (!page || !view) return;
+  if (view === 'full') page.head.appendChild(page.createElement('style')).textContent = VNC_STYLE;
+  for (const name of ['gesturestart','gesturemove','gestureend']) page.defaultView.addEventListener(name, onSwipe, true);
+  page.addEventListener('touchstart', e => { tapY = e.touches[0].clientY; }, {capture:true, passive:true});
+  for (const name of ['focusin','focusout']) page.addEventListener(name, () => setTimeout(layout, 50));
+  if (listening) return;
+  listening = true;
+  window.addEventListener('resize', () => { if (lastStatus) syncView(); renderViewer(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { sentSize = null; layout(); } });
+  try { for (const name of ['resize','scroll']) window.top.visualViewport.addEventListener(name, layout); } catch(e) { /* see visiblePart */ }
+}
+
 let unavailable = false;
 function render(){ renderHealth(lastStatus, unavailable); updatePanelView(); }
 function renderControls(visible){
@@ -332,7 +498,7 @@ function renderControls(visible){
   followed = followed || Boolean(busy);
   const text = Object.values(wizMsg).find(Boolean) || (followed ? opError() : '');
   const html = !visible ? '' : busy ? busyNote(busy) : text ? `<div class="msg">${esc(text)}</div>` :
-    open ? `<div>${lastStatus.login_detected ? L.login_detected : L.login_open}</div>` :
+    open ? `<div>${openText()}</div>` :
     followed && op?.state === 'done' && op.action !== 'login' ? `<div>${L.op_done}</div>` : '';
   const box = document.getElementById('op_msg');
   if (box.innerHTML !== html) box.innerHTML = html;
@@ -347,6 +513,7 @@ function updatePanelView(){
   mode.textContent = setupComplete ? (showOverview ? L.overview_manual : L.overview_back) : (showWizard ? L.manual : L.show_wizard);
   document.getElementById('manual_hint').style.display = wizard && manualMode ? 'block' : 'none';
   renderControls(!showWizard && !showOverview);
+  renderViewer();
   if (showOverview) renderOverview(lastStatus);
   else if (showWizard && (!typing || busyAction())) {
     document.getElementById('w_title').textContent = L.w_title;
@@ -411,7 +578,7 @@ function renderWizard(w){
     `<p>${L.s_email_help}</p><div class="row"><input id="i_email" type="email" autocomplete="email" placeholder="name@example.com" ${off} oninput="drafts.i_email=this.value"
      onfocus="typing=true" onblur="typing=false"><button ${off} onclick="setup('save_email',{email:document.getElementById('i_email').value})">${L.save}</button></div>`);
   h += st('signin', L.s_signin, L.s_signin_ok,
-    w.login_active ? `<p>${lastStatus?.login_detected ? L.login_detected : L.login_open}</p><p>${L.s_signin_help}</p><div class="row"><button ${off} onclick="act('login_done')">${L.done}</button></div>` :
+    w.login_active ? `<p>${openText()}</p><p>${L.s_signin_help}</p><div class="row"><button ${off} onclick="act('login_done')">${L.done}</button></div>` :
     `<p>${L.s_signin_help}</p><div class="row"><button ${off} onclick="setup('login')">${L.login}</button></div>`);
   h += st('active', L.s_active, L.s_active_ok,
     `<p>${L.s_active_help}</p><div class="row"><button ${off} onclick="setup('finish')">${L.finish}</button></div>`);
@@ -454,13 +621,7 @@ async function loadNow(){
       updatePanelView();
     }catch(e){ wizard = null; setupComplete = false; updatePanelView(); }
     // A passive status view never starts a sign-in or performs setup actions.
-    if (s.login_active && !shown){
-      const p = (base + 'websockify').replace(/^\//, '');
-      vnc.src = base + 'vnc.html?autoconnect=1&resize=remote&reconnect=1&path=' + encodeURIComponent(p);
-      vnc.style.display = 'block'; shown = true;
-    } else if (!s.login_active && shown){
-      vnc.src = 'about:blank'; vnc.style.display = 'none'; shown = false;
-    }
+    syncView();
     if (busyAction()) setTimeout(() => { if (!loading) load(); }, 1000);
   }catch(e){ lastStatus = null; lostContact(); unavailable = true; renderHealth(null, true); updatePanelView(); document.getElementById('st').textContent = L.err + e; }
 }
