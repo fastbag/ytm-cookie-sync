@@ -292,6 +292,7 @@ test('lost status requests do not unlock a running action', async () => {
     p.run("setup('login')"); p.run("act('login')");
   }
   assert.equal(p.posts.length, 1);
+  await p.wait(1.5);                                    // so that limit and polls never fall together
   p.data.down = false;
   await p.run('load()');
   for (let i = 0; i < 260; i++) {                       // back in contact: the time limit is called off
