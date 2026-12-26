@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.4b1 (local test build, not released)
 - Fix: a renewal that Music Assistant takes more than two minutes to check is no longer reported as failed.
 - Fix: a session that is newer in Music Assistant is no longer replaced without need. When the provider fails, or the cookies last sent are signed out, Music Assistant first loads the provider with its own stored session. The app sends its cookies only if that does not help.
 - Fix: if only the PO Token Generator or YouTube is unreachable, no cookies are sent and the message says so.

@@ -1,0 +1,2 @@
+# The container needs LF; a Windows checkout with CRLF would not start run.sh.
+* text=auto eol=lf
