@@ -1,12 +1,14 @@
 # Changelog
 
-## 0.4.4b1 (local test build, not released)
+## 0.4.4b2 (local test build, not released)
 - Fix: a renewal that Music Assistant takes more than two minutes to check is no longer reported as failed.
 - Fix: a session that is newer in Music Assistant is no longer replaced without need. When the provider fails, or the cookies last sent are signed out, Music Assistant first loads the provider with its own stored session. The app sends its cookies only if that does not help.
 - Fix: if only the PO Token Generator or YouTube is unreachable, no cookies are sent and the message says so.
 - Fix: test mode no longer asks YouTube in the background.
 - Fix: "sign-in required" stays visible with its instructions until you have signed in. Before, the sensor text was replaced after the next check, and the state could change to `ma_error`.
 - Fix: a notification is repeated until Home Assistant has accepted it (for about two hours) and shown again after a Home Assistant restart. When it is settled it also disappears from phones with the Home Assistant app.
+- New: when Music Assistant no longer accepts the app's token, you get one notification with the steps to replace it, and the panel says so. Before, only the sensor showed `ma_error`, and an expired session went unnoticed as well.
+- DE: Ist das Music-Assistant-Token abgelaufen oder gelöscht, kommt einmalig eine Meldung mit Anleitung, und das Panel zeigt es an.
 - New: if Music Assistant works but the app's own browser is signed out, the status says so without raising an alarm.
 - DE: „Neue Anmeldung nötig“ bleibt mit Anleitung stehen, bis die Anmeldung erledigt ist, übersteht einen Neustart von Home Assistant und verschwindet danach auch vom Handy.
 - DE: Lange Prüfungen gelten nicht mehr als Fehler, neuere Sitzungen in Music Assistant werden nicht mehr unnötig ersetzt, und der Testmodus fragt YouTube nicht mehr im Hintergrund.

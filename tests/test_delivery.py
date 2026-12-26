@@ -28,8 +28,8 @@ def event(step, flow_id=FLOW):
 class FakeServer:
     """Answers like Music Assistant: ``script`` maps a command to messages around its answer."""
 
-    def __init__(self, submit, *, before=(), after=(), refuse=()):
-        self.refuse = refuse
+    def __init__(self, submit, *, before=(), after=(), refuse=(), code=23):
+        self.refuse, self.code = refuse, code
         self.submit, self.before, self.after = submit, list(before), list(after)
         self.commands, self.open = [], 0
 
@@ -45,7 +45,7 @@ class FakeServer:
                 server.commands.append(command)
                 answer = {"message_id": msg["message_id"]}
                 if command in server.refuse:
-                    queue.append({**answer, "error_code": 20, "details": "synthetic"})
+                    queue.append({**answer, "error_code": server.code, "details": "synthetic"})
                     return
                 if command == "config/flows/get":  # a finished flow is unknown
                     queue.append({**answer, "error_code": 999, "details": "unknown flow"})
@@ -101,6 +101,12 @@ class DeliveryTests(unittest.TestCase):
     def test_refusals_are_told_apart_and_leave_nothing_open(self):
         self.assertIn("rejected the token", str(self.push(FINISH, refuse=("auth",))))
         self.assertIn("rejected the request", str(self.push(FINISH, refuse=("config/flows/submit",))))
+
+    def test_only_a_bad_token_counts_as_one(self):
+        for code in (20, 21, 23):
+            self.assertIn("rejected the token", str(self.push(FINISH, refuse=("auth",), code=code)))
+        for code in (5, 22, 999):
+            self.assertIn("unreachable", str(self.push(FINISH, refuse=("auth",), code=code)))
 
     def test_only_a_setup_failure_counts_as_one(self):
         ma = app.MusicAssistant("http://127.0.0.1:1", "synthetic")

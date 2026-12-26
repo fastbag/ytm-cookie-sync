@@ -125,6 +125,16 @@ test('signed-out overview is red, passive poll never opens the browser', async (
   assert.equal(p.posts.length,1);
   assert.match(p.posts[0].url,/\/api\/login$/);
 });
+test('a refused Music Assistant token is named, also in test mode', async () => {
+  for (const dry_run of [false, true]) {
+    const p = panel({complete:true,dry_run,status:'ma_error',language:'de',browser_session:'signed in',
+                     provider_state:'token refused',browser_checked:'verified',last_ok:'verified'});
+    await p.run('load()');
+    assert.equal(p.element('health').dataset.level,'bad');
+    assert.equal(p.element('health').textContent,'Music-Assistant-Token abgelaufen oder ungültig · Neues eintragen');
+    assert.equal(p.posts.length,0);
+  }
+});
 test('signed-out browser is not red while Music Assistant runs on its own session', async () => {
   const p = panel({complete:true,dry_run:false,status:'ok',language:'de',browser_session:'signed out',
                    provider_state:'ok',last_ok:'verified'});

@@ -72,6 +72,7 @@ const I18N = {
        overview_active_pending:'Live sync is not verified.',
        overview_manual:'Manual view', overview_back:'Show setup overview',
        health_good:'Signed in · Browser signed in · Provider OK',
+       health_token:'Music Assistant token expired or invalid · Enter a new one',
        health_no_spare:'YouTube Music works · Browser signed out',
        health_signed_out:'Signed out · Browser signed out',
        health_signin_required:'Sign-in required · Browser status not verified',
@@ -120,6 +121,7 @@ const I18N = {
        overview_active_pending:'Aktive Synchronisierung nicht bestätigt.',
        overview_manual:'Manuelle Ansicht', overview_back:'Einrichtungsübersicht anzeigen',
        health_good:'Eingeloggt · Browser angemeldet · Provider OK',
+       health_token:'Music-Assistant-Token abgelaufen oder ungültig · Neues eintragen',
        health_no_spare:'YouTube Music funktioniert · Browser abgemeldet',
        health_signed_out:'Nicht eingeloggt · Browser abgemeldet',
        health_signin_required:'Anmeldung erforderlich · Browserstatus nicht bestätigt',
@@ -178,6 +180,7 @@ function browserVerified(s) { return s?.browser_session === 'signed in' && Boole
 function providerVerified(s) { return s?.provider_state === 'ok' && Boolean(s.last_ok); }
 function healthStatus(s) {
   if (!s) return ['neutral', L.health_unknown];
+  if (s.status === 'ma_error' && s.provider_state === 'token refused') return ['bad', L.health_token];
   if (s.dry_run !== false) return ['neutral', s.dry_run === true ? L.health_dry : L.health_unknown];
   if (s.login_active || s.status === 'login_mode') return ['neutral', L.health_login];
   if (s.status === 'refreshing' || s.status === 'start') return ['neutral', L.health_checking];

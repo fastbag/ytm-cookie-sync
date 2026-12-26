@@ -173,6 +173,75 @@ class ExpiryTests(unittest.TestCase):
             self.svc.run()
         self.assertEqual((self.svc.ha.shown, len(self.svc.ha.phone())), ("waiting", 1))
 
+    def refuse_token(self, svc=None, error="Music Assistant rejected the token"):
+        ma = (svc or self.svc).ma.ytmusic_status
+        working, ma.side_effect = ma.side_effect, app.MAError(error)
+        return lambda: setattr(ma, "side_effect", working)
+
+    def test_an_expired_token_is_told_once(self):
+        self.svc.opt["ma_token"] = "old"
+        restore = self.refuse_token()
+        self.minutes(5 * 24 * 60)
+        self.assertEqual((self.svc.state["status"], self.svc.token_state), ("ma_error", "rejected"))
+        self.assertIn("ma_token", self.svc.state["message"])
+        self.assertEqual(len(self.svc.ha.phone()), 1)
+        self.assertEqual([path for path, _ in self.svc.ha.calls].count(CREATE), 1)
+        self.svc.ha.restart()
+        self.minutes(2)
+        self.assertEqual(self.svc.ha.shown, "YouTube Music: new Music Assistant token needed")
+        self.assertEqual(len(self.svc.ha.phone()), 1)
+        restore()
+        self.minutes(30)
+        self.assertEqual((self.svc.state["status"], self.svc.token_state), ("ok", "ok"))
+        self.assertIsNone(self.svc.ha.shown)
+        self.assertEqual(self.svc.ha.phone()[1:], ["clear_notification"])
+        self.refuse_token()
+        self.minutes(30)
+        self.assertEqual(len(self.svc.ha.phone()), 3, "the next expiry is news again")
+
+    def test_restart_is_no_news_but_another_bad_token_is(self):
+        self.svc.opt["ma_token"] = "old"
+        self.refuse_token()
+        self.minutes(30)
+        for token, messages in (("old", 0), ("also-bad", 1)):
+            after = self.service()
+            after.opt["ma_token"] = token
+            self.refuse_token(after)
+            self.minutes(60, after)
+            self.assertEqual(len(after.ha.phone()), messages, token)
+        self.assertNotIn("also-bad", Path(app.STATE_FILE).read_text(encoding="utf-8"))
+
+    def test_an_outage_is_no_expired_token(self):
+        for error in ("Music Assistant unreachable", "Connection to Music Assistant lost",
+                      "Music Assistant unreachable (token not checked)"):
+            restore = self.refuse_token(error=error)
+            self.minutes(60)
+            self.assertEqual(self.svc.state["status"], "ma_error")
+            restore()
+        self.assertEqual(self.svc.ha.phone(), [])
+        self.assertIsNone(self.svc.ha.shown)
+
+    def test_the_sign_in_request_returns_after_the_token(self):
+        self.expire()
+        restore = self.refuse_token()
+        self.minutes(60)
+        self.assertEqual(self.svc.ha.shown, "YouTube Music: new Music Assistant token needed")
+        restore()
+        self.minutes(30)
+        self.assertEqual(self.svc.state["status"], "login_required")
+        self.assertEqual(self.svc.ha.shown, "YouTube Music: sign-in required")
+        self.minutes(5 * 60)
+        self.assertEqual(sum("sign-in" in m or "signed in" in m for m in self.svc.ha.phone()), 2)
+
+    def test_the_token_message_goes_even_if_youtube_fails_next(self):
+        restore = self.refuse_token()
+        self.minutes(30)
+        restore()
+        self.ma_ok, self.unclear = False, True
+        self.minutes(30)
+        self.assertEqual(self.svc.state["status"], "error")
+        self.assertIsNone(self.svc.ha.shown)
+
     def test_a_wrong_phone_service_is_not_tried_forever(self):
         def refuse_phone(_method, path, _body=None):
             tried.append(path)

@@ -9,6 +9,11 @@ TEXTS: dict[str, dict[str, str]] = {
         "ok_refreshed": "Cookies renewed and confirmed by Music Assistant",
         "no_provider": "No YouTube Music provider in Music Assistant yet – open the panel \"YTM Login\" "
                        "and finish the setup",
+        "token_refused_title": "YouTube Music: new Music Assistant token needed",
+        "token_refused": "Music Assistant no longer accepts the app's token (expired or deleted). Until this is fixed, "
+                         "the app can neither check nor renew the YouTube Music session. In Music Assistant, sign in "
+                         "as an admin and create a new one under Settings → Profile → Long-lived access tokens. Enter "
+                         "it as ma_token in the Configuration tab of this app, save and restart the app.",
         "wizard_token": "The Music Assistant token is missing or not valid – open the panel \"YTM Login\"",
         "wizard_provider": "Select an enabled, unambiguous provider in Configuration before activation.",
         "wizard_save": "Provider updated, but live mode could not be saved; test mode remains enabled.",
@@ -45,6 +50,12 @@ TEXTS: dict[str, dict[str, str]] = {
         "ok_refreshed": "Cookies erneuert und von Music Assistant bestätigt",
         "no_provider": "In Music Assistant ist noch kein YouTube-Music-Provider eingerichtet – "
                        "Panel „YTM Login“ öffnen und die Einrichtung abschließen",
+        "token_refused_title": "YouTube Music: neues Music-Assistant-Token nötig",
+        "token_refused": "Music Assistant akzeptiert das Token der App nicht mehr (abgelaufen oder gelöscht). Bis das "
+                         "behoben ist, kann die App die YouTube-Music-Sitzung weder prüfen noch erneuern. In Music "
+                         "Assistant als Admin unter Einstellungen → Profil → Langzeit-Zugriffstoken ein neues "
+                         "erstellen, im Reiter „Konfiguration“ dieser App bei ma_token eintragen, speichern und die "
+                         "App neu starten.",
         "wizard_token": "Das Music-Assistant-Token fehlt oder ist ungültig – Panel „YTM Login“ öffnen",
         "wizard_provider": "Vor der Aktivierung einen eindeutigen, aktivierten Provider in der Konfiguration auswählen.",
         "wizard_save": "Provider aktualisiert, aber der Live-Modus konnte nicht gespeichert werden; Testmodus bleibt aktiv.",

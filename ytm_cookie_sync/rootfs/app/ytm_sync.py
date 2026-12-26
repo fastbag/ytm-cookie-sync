@@ -71,6 +71,7 @@ NOTICE_TRIES = 8                    # 1, 2, 4 ... min apart: outlasts a Home Ass
 BACKOFF = (5 * 60, 15 * 60, 45 * 60, 90 * 60)
 MA_LOAD_TIMEOUT = 330               # Music Assistant gives one provider load up to 300 s
 MA_FLOW_TIMEOUT = 660               # a refused session is followed by a second load
+MA_BAD_TOKEN = (20, 21, 23)         # MA error codes: token missing, not accepted, invalid or expired
 MA_SETUP_FAILED = 5                 # MA error code: helper or service unreachable, not the session
 SIGNED_OUT = "browser session signed out"
 DEFAULT_MA_URL = "http://d5369777-music-assistant:8095"
@@ -137,6 +138,7 @@ class State:
             "retries": 0,
             "next_attempt_ts": 0,
             "last_browser_ts": 0,
+            "refused_token": "",  # fingerprint of the MA token the user was told about
             "notice": None,  # message the user should still act on, see Service.announce
         }
         if os.path.exists(STATE_FILE):
@@ -293,7 +295,9 @@ class MusicAssistant:
                 continue
             if "error_code" in msg:
                 if cmd == "auth":
-                    raise MAError("Music Assistant rejected the token")
+                    if msg["error_code"] in MA_BAD_TOKEN:
+                        raise MAError("Music Assistant rejected the token")
+                    raise MAError("Music Assistant unreachable (token not checked)")
                 raise MAError(f"{cmd}: Music Assistant rejected the request")
             return msg.get("result")
 
@@ -1114,6 +1118,22 @@ class Service:
         return bool(st.get("exists") and st["enabled"] and st["loaded"] and st["available"]
                     and not st["last_error"])
 
+    def _token_refused(self) -> None:
+        """Without a valid token nothing can be checked, so say it, but only once per token."""
+        self.token_state = "rejected"
+        self.state["provider_state"] = "token refused"
+        token = fingerprint(self.opt.get("ma_token") or "")
+        told = self.state["refused_token"] == token
+        self.state["refused_token"] = token
+        self.set_status("ma_error", self.t("token_refused"), notify=None if told else self.t("token_refused_title"))
+
+    def _token_accepted(self) -> None:
+        if self.state["refused_token"]:
+            self.token_state = "ok"
+            self.state["refused_token"] = ""
+            if (self.state["notice"] or {}).get("kind") == "ma_error":
+                self._settle_notice()
+
     def _ok_text(self) -> str:
         return self.t("ok_no_spare" if self.state["browser_session"] == "signed out" else "ok")
 
@@ -1137,9 +1157,11 @@ class Service:
         except MAError as err:
             self.state["provider_state"] = "unknown"
             if "rejected the token" in str(err):
-                self.token_state = "rejected"
+                self._token_refused()
+                return
             self.set_status("ma_error", str(err))
             return
+        self._token_accepted()
         if not st["exists"]:
             self.state["provider_instance"] = None
             self.state["provider_state"] = "not configured"
@@ -1195,7 +1217,9 @@ class Service:
             if now < (self.state["next_attempt_ts"] or 0):
                 if self.state["last_refresh_result"] == SIGNED_OUT:
                     # nothing to wait for: only the user can help, so keep saying that
-                    self.set_status("login_required", self.t("login_required", hint=""))
+                    asked = (self.state["notice"] or {}).get("kind") == "login_required"
+                    self.set_status("login_required", self.t("login_required", hint=""),
+                                    notify=None if asked else self.t("login_required_title"))
                     return
                 wait = int(((self.state["next_attempt_ts"] or 0) - now) / 60)
                 self.set_status(self.state["status"] if self.state["status"] != "ok" else "error",

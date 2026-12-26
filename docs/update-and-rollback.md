@@ -8,7 +8,7 @@ Draft. 0.4.4 is not released.
 | | 0.4.3 → 0.4.4 |
 |---|---|
 | Options, MA token, browser profile | unchanged |
-| `state.json` | one new field, `notice`: the message you still have to act on. No cookie, token or account in it |
+| `state.json` | two new fields: `notice`, the message you still have to act on, and `refused_token`, a short fingerprint of an expired MA token. No cookie, token or account in them |
 | Music Assistant | nothing is sent because of the update |
 | Automations | state names are unchanged. `login_required` now stays until you have signed in, instead of changing in between |
 
@@ -18,7 +18,7 @@ Draft. 0.4.4 is not released.
 3. `sensor.ytm_cookie_sync` shows `ok`. A new sign-in is not needed.
 
 ## Back to 0.4.3
-1. **Settings → System → Backups** → the backup made with the update → restore **only this app**.
+1. **Settings → System → Backups** → the backup made with the update → restore **only this app**. This needs an internet connection.
 2. Check that the app shows version 0.4.3, then choose **Check now** in YTM Login.
 
 | Afterwards | Why |
@@ -49,7 +49,7 @@ For test systems only. A copy in the `addons` folder is a **second** app with it
 ## How this was checked
 With made-up sessions, on Windows, the code of 0.4.3 and 0.4.4 against Music Assistant 2.11.0 and 2.11.2 test servers: update, back with the data kept, forward again, and back with the data of the backup.
 
-Restoring in Home Assistant was **not** tried with 0.4.4. That a backup holds the old program and that a restore uses it was read in the source of Supervisor 2026.12.4.
+Restoring in Home Assistant was **not** tried with 0.4.4. It worked from 0.4.3 to 0.4.2 on a test system with Supervisor 2026.12.4.
 
 ---
 
@@ -61,7 +61,7 @@ Entwurf. 0.4.4 ist nicht veröffentlicht.
 | | 0.4.3 → 0.4.4 |
 |---|---|
 | Optionen, MA-Token, Browserprofil | unverändert |
-| `state.json` | ein neues Feld, `notice`: die noch offene Meldung an dich. Ohne Cookie, Token oder Konto |
+| `state.json` | zwei neue Felder: `notice`, die noch offene Meldung an dich, und `refused_token`, ein kurzer Fingerabdruck eines abgelaufenen MA-Tokens. Ohne Cookie, Token oder Konto |
 | Music Assistant | durch das Update wird nichts gesendet |
 | Automationen | Statusnamen unverändert. `login_required` bleibt jetzt bis zur Anmeldung stehen und wechselt nicht mehr zwischendurch |
 
@@ -71,7 +71,7 @@ Entwurf. 0.4.4 ist nicht veröffentlicht.
 3. `sensor.ytm_cookie_sync` zeigt `ok`. Eine neue Anmeldung ist nicht nötig.
 
 ## Zurück zu 0.4.3
-1. **Einstellungen → System → Backups** → die Sicherung vom Update → **nur diese App** wiederherstellen.
+1. **Einstellungen → System → Backups** → die Sicherung vom Update → **nur diese App** wiederherstellen. Das braucht eine Internetverbindung.
 2. Prüfen, dass die App Version 0.4.3 zeigt, dann in YTM Login **Jetzt prüfen** wählen.
 
 | Danach | Grund |
@@ -102,4 +102,4 @@ Nur für Testsysteme. Eine Kopie im Ordner `addons` ist eine **zweite** App mit 
 ## Wie das geprüft wurde
 Mit erfundenen Sitzungen unter Windows, der Code von 0.4.3 und 0.4.4 gegen Testserver mit Music Assistant 2.11.0 und 2.11.2: Update, zurück mit behaltenen Daten, wieder vorwärts, und zurück mit den Daten der Sicherung.
 
-Das Wiederherstellen in Home Assistant wurde mit 0.4.4 **nicht** ausprobiert. Dass eine Sicherung das alte Programm enthält und das Wiederherstellen es verwendet, wurde im Quellcode von Supervisor 2026.12.4 nachgelesen.
+Das Wiederherstellen in Home Assistant wurde mit 0.4.4 **nicht** ausprobiert. Von 0.4.3 zu 0.4.2 hat es auf einem Testsystem mit Supervisor 2026.12.4 funktioniert.
