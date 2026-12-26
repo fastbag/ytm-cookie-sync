@@ -49,7 +49,7 @@ For test systems only. A copy in the `addons` folder is a **second** app with it
 ## How this was checked
 With made-up sessions, on Windows, the code of 0.4.3 and 0.4.4 against Music Assistant 2.11.0 and 2.11.2 test servers: update, back with the data kept, forward again, and back with the data of the backup.
 
-On a Home Assistant OS 18.4 test system (Supervisor 2026.12.4, Core 2026.12.3, amd64) with a made-up sign-in page and Music Assistant: update from 0.4.3 to the test build 0.4.4b2 with the offered backup, then this backup restored. 0.4.3 came back with its options, data and sign-in.
+On a Home Assistant OS 18.4 test system (Supervisor 2026.12.4, Core 2026.12.3, amd64) with a made-up sign-in page and Music Assistant: update from 0.4.3 to the test build 0.4.4b3 with the offered backup, then this backup restored. 0.4.3 came back with its options, data and sign-in.
 
 Not tried: real Google accounts, aarch64.
 
@@ -104,6 +104,6 @@ Nur für Testsysteme. Eine Kopie im Ordner `addons` ist eine **zweite** App mit 
 ## Wie das geprüft wurde
 Mit erfundenen Sitzungen unter Windows, der Code von 0.4.3 und 0.4.4 gegen Testserver mit Music Assistant 2.11.0 und 2.11.2: Update, zurück mit behaltenen Daten, wieder vorwärts, und zurück mit den Daten der Sicherung.
 
-Auf einem Testsystem mit Home Assistant OS 18.4 (Supervisor 2026.12.4, Core 2026.12.3, amd64), erfundener Anmeldeseite und erfundenem Music Assistant: Update von 0.4.3 auf den Testbuild 0.4.4b2 mit der angebotenen Sicherung, danach diese Sicherung wiederhergestellt. 0.4.3 lief wieder mit Optionen, Daten und Anmeldung.
+Auf einem Testsystem mit Home Assistant OS 18.4 (Supervisor 2026.12.4, Core 2026.12.3, amd64), erfundener Anmeldeseite und erfundenem Music Assistant: Update von 0.4.3 auf den Testbuild 0.4.4b3 mit der angebotenen Sicherung, danach diese Sicherung wiederhergestellt. 0.4.3 lief wieder mit Optionen, Daten und Anmeldung.
 
 Nicht ausprobiert: echte Google-Konten, aarch64.
