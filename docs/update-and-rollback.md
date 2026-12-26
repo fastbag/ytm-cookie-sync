@@ -2,8 +2,6 @@
 
 *(Deutsch weiter unten)*
 
-Draft. 0.4.4 is not released.
-
 ## What an update touches
 | | 0.4.3 → 0.4.4 |
 |---|---|
@@ -39,25 +37,16 @@ There is nothing to move to yet. Google offers no supported way for Music Assist
 
 0.4.4 has no buttons for this. **Stopping the app is no handover**: it starts again with the next boot.
 
-## Trying the local test build
-For test systems only. A copy in the `addons` folder is a **second** app with its own data: it does not take over the settings, the sign-in or the backup of the installed one.
-
-- Stop the installed app and turn off **Start on boot** first. Both would use the same sensor and notification and send their sessions to the same provider.
-- Leave `dry_run` on. The test build then sends nothing to Music Assistant.
-- Afterwards uninstall the copy and start the installed app again.
-
 ## How this was checked
 With made-up sessions, on Windows, the code of 0.4.3 and 0.4.4 against Music Assistant 2.11.0 and 2.11.2 test servers: update, back with the data kept, forward again, and back with the data of the backup.
 
-On a Home Assistant OS 18.4 test system (Supervisor 2026.12.4, Core 2026.12.3, amd64) with a made-up sign-in page and Music Assistant: update from 0.4.3 to the test build 0.4.4b3 with the offered backup, then this backup restored. 0.4.3 came back with its options, data and sign-in.
+On a Home Assistant OS 18.4 test system (Supervisor 2026.12.4, Core 2026.12.3, amd64) with a made-up sign-in page and Music Assistant: update from 0.4.3 to 0.4.4 with the offered backup, then this backup restored. 0.4.3 came back with its options, data and sign-in.
 
 Not tried: real Google accounts, aarch64.
 
 ---
 
 # Update auf 0.4.4 und der Weg zurück
-
-Entwurf. 0.4.4 ist nicht veröffentlicht.
 
 ## Was ein Update berührt
 | | 0.4.3 → 0.4.4 |
@@ -94,16 +83,9 @@ Dafür gibt es noch kein Ziel. Google bietet keinen unterstützten Weg, über de
 
 0.4.4 hat dafür keine Schaltflächen. **Die App zu stoppen ist keine Übergabe**: Beim nächsten Neustart läuft sie wieder.
 
-## Den lokalen Testbuild ausprobieren
-Nur für Testsysteme. Eine Kopie im Ordner `addons` ist eine **zweite** App mit eigenen Daten: Sie übernimmt weder Einstellungen noch Anmeldung oder Sicherung der installierten.
-
-- Zuerst die installierte App stoppen und **Beim Booten starten** ausschalten. Beide würden denselben Sensor und dieselbe Meldung nutzen und ihre Sitzungen an denselben Provider senden.
-- `dry_run` eingeschaltet lassen. Dann sendet der Testbuild nichts an Music Assistant.
-- Danach die Kopie deinstallieren und die installierte App wieder starten.
-
 ## Wie das geprüft wurde
 Mit erfundenen Sitzungen unter Windows, der Code von 0.4.3 und 0.4.4 gegen Testserver mit Music Assistant 2.11.0 und 2.11.2: Update, zurück mit behaltenen Daten, wieder vorwärts, und zurück mit den Daten der Sicherung.
 
-Auf einem Testsystem mit Home Assistant OS 18.4 (Supervisor 2026.12.4, Core 2026.12.3, amd64), erfundener Anmeldeseite und erfundenem Music Assistant: Update von 0.4.3 auf den Testbuild 0.4.4b3 mit der angebotenen Sicherung, danach diese Sicherung wiederhergestellt. 0.4.3 lief wieder mit Optionen, Daten und Anmeldung.
+Auf einem Testsystem mit Home Assistant OS 18.4 (Supervisor 2026.12.4, Core 2026.12.3, amd64), erfundener Anmeldeseite und erfundenem Music Assistant: Update von 0.4.3 auf 0.4.4 mit der angebotenen Sicherung, danach diese Sicherung wiederhergestellt. 0.4.3 lief wieder mit Optionen, Daten und Anmeldung.
 
 Nicht ausprobiert: echte Google-Konten, aarch64.

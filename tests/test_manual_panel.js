@@ -197,6 +197,13 @@ test('running version is shown in German and English, never the URL or stale val
   assert.equal(p.posts.length,0);
 });
 
+test('readme and changelog name the version of the manifest', () => {
+  const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+  const version = read('ytm_cookie_sync/config.yaml').match(/^version: "([^"]+)"/m)[1];
+  assert.equal(read('README.md').match(/^\*\*Version ([^*]+)\*\*/m)[1], version);
+  assert.equal(read('ytm_cookie_sync/CHANGELOG.md').match(/^## (.+)$/m)[1], version);
+});
+
 test('panel address changes with every version, so older cached panels are bypassed', () => {
   const config = fs.readFileSync(path.join(__dirname, '../ytm_cookie_sync/config.yaml'), 'utf8');
   const version = config.match(/^version: "([^"]+)"/m)[1];

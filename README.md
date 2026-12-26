@@ -39,7 +39,7 @@ Music Assistant's YouTube Music provider authenticates with the **cookies of a l
 
 Why this happens:
 - **Google rotates account cookies** in open YouTube browser tabs as a security measure (documented by [Music Assistant](https://music-assistant.io/music-providers/youtube-music/) and [yt-dlp](https://github.com/yt-dlp/yt-dlp/wiki/Extractors)). If you copy cookies from your everyday browser and keep using YouTube there, the copy in Music Assistant becomes invalid.
-- **Music Assistant stores the cookie string statically.** Rotated cookies returned by YouTube are not saved back, and there is no built-in automatic renewal (checked in the source code of Music Assistant 2.10).
+- **Music Assistant works with the copy it was given.** Up to version 2.10, rotated cookies returned by YouTube are not saved back (checked in its source code). From 2.11 on they are, but a session that Google has ended still needs a new sign-in.
 
 ## How this app solves it
 The app runs its **own Chromium browser on your Home Assistant host** – a dedicated session that is used *only* for Music Assistant (the "private window" idea from the Music Assistant docs, automated):
@@ -65,7 +65,7 @@ The app runs its **own Chromium browser on your Home Assistant host** – a dedi
 3. The cookies are handed over through Music Assistant's **official setup-flow API**. Music Assistant validates them with its own premium check and restores the previous values if they do not work. The app never edits Music Assistant files or databases.
 4. The app **monitors** Music Assistant: every 30 minutes (local only), about 60 s after every Music Assistant restart, and every 12 hours with one page request to YouTube.
 5. If the provider fails, Music Assistant first gets to load it again with its own stored session. If that does not help, the app re-reads its cookies and sends them – with limited retries, no loops.
-6. If Google has ended the session, the app **tells you** (sensor, notification, optionally on your phone). You open the panel, the browser starts by itself with your e-mail pre-filled, you sign in and confirm on your phone – the app does the rest.
+6. If Google has ended the session, the app **tells you** (sensor, notification, optionally on your phone). You open the panel, choose **Manual view** and **Start sign-in** (your e-mail is pre-filled), sign in and confirm on your phone – the app does the rest.
 
 ## What it can and cannot do
 | ✅ Can | ❌ Cannot |
@@ -103,7 +103,7 @@ Alternatively configure the app manually in the Configuration tab (also for exte
 > 💡 Do **not** browse YouTube in the app browser afterwards and do **not** sign out there – that would rotate or end the session Music Assistant uses.
 
 ## Daily operation
-The completed setup remains visible in YTM Login. The full-width status bar is green only when both the browser session and Music Assistant provider have been verified and live mode is enabled. Signed-out and provider errors are shown separately; test mode or an unverified status stays amber. The overview is read-only. Choose **Manual view** for the normal controls.
+The completed setup remains visible in YTM Login. The full-width status bar is green only when both the browser session and Music Assistant provider have been verified and live mode is enabled. Signed-out and provider errors are shown separately; test mode or an unverified status stays amber. The installed version is shown directly below. The overview is read-only. Choose **Manual view** for the normal controls.
 
 Nothing to do. The sensor `sensor.ytm_cookie_sync` shows `ok`. Your phone, TV and other devices keep their own Google sessions and are not affected.
 
@@ -113,6 +113,8 @@ Sooner or later Google may end the session (password change, security review, in
 2. Open the Home Assistant app → sidebar **YTM Login** → **Manual view** → **Start sign-in**. The overview itself does not launch a browser; the sign-in page pre-fills your e-mail.
 3. Enter your password, confirm on your phone.
 4. The app detects the **new** cookies, finishes the sign-in by itself after ~45 s and hands them to Music Assistant. The notification disappears.
+
+If instead the **Music Assistant token** has expired or was deleted, you get one notification *"YouTube Music: new Music Assistant token needed"* with the steps to replace it.
 
 Phone notifications contain **no link** on purpose: the iOS companion app did not reliably open app pages from notifications.
 
@@ -145,7 +147,7 @@ See [Update to 0.4.4, and the way back](docs/update-and-rollback.md) (English an
 | `login_required` | Google ended the session – sign in again in the panel |
 | `login_mode` | Sign-in browser is open |
 | `error` | Renewal failed, retry scheduled (see `message`) |
-| `ma_error` | Music Assistant unreachable or token rejected |
+| `ma_error` | Music Assistant unreachable, or token rejected (one notification with the steps) |
 | `no_provider` / `provider_disabled` | No (enabled) YouTube Music provider in MA |
 | `dry_run` | Test mode: valid cookies found, nothing sent |
 
@@ -179,8 +181,8 @@ automation:
 ## Troubleshooting
 | Symptom | Cause / fix |
 |---|---|
-| `ma_error: … token is invalid` | Wrong token, or a token of the HA integration. Create a token as MA **admin**. |
-| `ma_error: … Home Assistant system user not allowed` | You used the HA integration token. Use your own MA token. |
+| `ma_error: … no longer accepts the app's token` | Token expired, deleted or wrong. Create a new one as MA **admin**, enter it as `ma_token` and restart the app. |
+| `ma_error: … rejected the request` | The token belongs to a user without admin rights. Create it as MA **admin**; the token of the HA integration is not sufficient. |
 | `no_provider` | No YouTube Music provider yet → press **Renew now** once, or `auto_create_provider: true`. |
 | `login_required` right after signing in | Wait a minute before pressing *Sign-in finished*; make sure the avatar was visible. Did you sign out in the app browser? |
 | Log: `consent page … inconclusive` | Accept the YouTube consent page in the sign-in browser once. |
@@ -226,7 +228,7 @@ License: [MIT](LICENSE)
 ## Das Problem
 Der YouTube-Music-Provider von Music Assistant meldet sich mit den **Cookies einer angemeldeten Browsersitzung** an ([Music-Assistant-Doku](https://music-assistant.io/music-providers/youtube-music/)). Nach einiger Zeit kommt `401 Unauthorized` bzw. *„cookies have expired“*, und man muss die Cookies erneut kopieren.
 - **Google rotiert die Konto-Cookies** in offenen YouTube-Tabs. Wer Cookies aus dem Alltagsbrowser kopiert und dort weiter YouTube nutzt, macht die Kopie in Music Assistant ungültig.
-- **Music Assistant speichert die Cookies statisch** und erneuert sie nicht selbst (im Quellcode von MA 2.10 geprüft).
+- **Music Assistant arbeitet mit der Kopie, die es bekommen hat.** Bis 2.10 speichert es erneuerte Cookies nicht (im Quellcode geprüft), ab 2.11 schon. Hat Google die Sitzung beendet, ist trotzdem eine neue Anmeldung nötig.
 
 ## Die Lösung
 Die App betreibt einen **eigenen Chromium-Browser auf dem Home-Assistant-Rechner** – eine eigene Sitzung nur für Music Assistant:
@@ -234,7 +236,7 @@ Die App betreibt einen **eigenen Chromium-Browser auf dem Home-Assistant-Rechner
 2. Die App liest die Cookies **direkt aus der Cookie-Datenbank** des Browsers; der Browser wird nie ferngesteuert.
 3. Übergabe über die **offizielle Setup-Flow-Schnittstelle** von Music Assistant. MA prüft selbst (Premium) und stellt bei Fehlern den alten Stand wieder her.
 4. **Überwachung:** alle 30 min (nur lokal), ca. 60 s nach jedem Music-Assistant-Neustart, alle 12 h ein einzelner Seitenabruf bei YouTube.
-5. Bei Ausfall: Cookies neu lesen und übertragen, begrenzte Wiederholungen, keine Endlosschleifen.
+5. Bei Ausfall lädt Music Assistant den Provider zuerst mit seiner eigenen gespeicherten Sitzung neu. Hilft das nicht: Cookies neu lesen und übertragen, begrenzte Wiederholungen, keine Endlosschleifen.
 6. Hat Google die Sitzung beendet: **Meldung** (Sensor, Hinweis, optional Handy). Panel öffnen, **Manuelle Ansicht** und **Anmeldung starten** wählen, Passwort eingeben, auf dem Handy bestätigen – den Rest macht die App.
 
 ## Voraussetzungen
@@ -260,13 +262,18 @@ Alternativ Einstellungen manuell im Konfigurationsreiter vornehmen (auch bei ext
 > 💡 Im App-Browser danach **nicht** YouTube nutzen und **nicht** abmelden.
 
 ## Status im Alltag
-Die fertig eingerichtete Checkliste bleibt sichtbar. Der große Statusbalken zeigt nur bei bestätigter Browsersitzung und bestätigtem Provider im Live-Modus Grün; abgemeldeter Browser und Providerfehler werden unterschieden. Testmodus und ungeprüfter Status bleiben gelb/neutral. Die Übersicht ändert nichts; über **Manuelle Ansicht** bleiben die Bedienelemente verfügbar.
+Die fertig eingerichtete Checkliste bleibt sichtbar. Der große Statusbalken zeigt nur bei bestätigter Browsersitzung und bestätigtem Provider im Live-Modus Grün; abgemeldeter Browser und Providerfehler werden unterschieden. Testmodus und ungeprüfter Status bleiben gelb/neutral. Direkt darunter steht die installierte Version. Die Übersicht ändert nichts; über **Manuelle Ansicht** bleiben die Bedienelemente verfügbar.
 
 ## Neuanmeldung, wenn Google die Sitzung beendet
 1. Meldung *„YouTube Music: neue Anmeldung nötig“* (Home Assistant, optional Handy).
 2. Home-Assistant-App → Seitenleiste **YTM Login** → **Manuelle Ansicht** → **Anmeldung starten**. Die E-Mail ist auf der Anmeldeseite vorausgefüllt; allein die Übersicht öffnet keinen Browser.
 3. Passwort eingeben, auf dem Handy bestätigen.
 4. Die App erkennt die **neuen** Cookies, schließt nach ca. 45 s selbst ab und überträgt sie. Die Meldung verschwindet.
+
+Ist stattdessen das **Music-Assistant-Token** abgelaufen oder gelöscht, kommt einmalig die Meldung *„YouTube Music: neues Music-Assistant-Token nötig“* mit einer Anleitung.
+
+## Update und Rollback
+Siehe [Update auf 0.4.4 und der Weg zurück](docs/update-and-rollback.md#update-auf-044-und-der-weg-zurück).
 
 ## Sicherheit
 Kein Google-Passwort in der App, keine automatische Google-Anmeldung, keine Umgehung von 2FA/CAPTCHA. Wer das Passwort im Passwortmanager des App-Browsers speichert: Es liegt dann nur schwach verschlüsselt im Datenordner der App (und in HA-Sicherungen). Das Browserprofil enthält eine gültige Google-Sitzung – Sicherungen verschlüsselt halten. Protokolle enthalten nie Cookie-Werte oder Tokens. Panel nur für Admins, nur über Ingress erreichbar.

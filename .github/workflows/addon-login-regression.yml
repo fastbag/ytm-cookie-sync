@@ -6,6 +6,7 @@ on:
       - codex/ytm-041-wizard
       - codex/ytm-042-status
       - claude/ytm-043-cache
+      - claude/ytm-044-release
 
 permissions:
   contents: read

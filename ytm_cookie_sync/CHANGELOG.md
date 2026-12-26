@@ -1,19 +1,22 @@
 # Changelog
 
-## 0.4.4b3 (local test build, not released)
-- New: the panel shows the installed version directly below the status line, in the overview and the manual view. It comes from the running app itself, not from the store or a cached page, and reads "unknown" while the status is unavailable.
-- DE: Direkt unter dem Statusbalken steht die tatsächlich laufende Version. Ist der Status nicht abrufbar, steht dort „unbekannt“ statt einer alten Nummer.
-- Fix: a renewal that Music Assistant takes more than two minutes to check is no longer reported as failed.
-- Fix: a session that is newer in Music Assistant is no longer replaced without need. When the provider fails, or the cookies last sent are signed out, Music Assistant first loads the provider with its own stored session. The app sends its cookies only if that does not help.
-- Fix: if only the PO Token Generator or YouTube is unreachable, no cookies are sent and the message says so.
-- Fix: test mode no longer asks YouTube in the background.
+## 0.4.4
+- New: when Music Assistant no longer accepts the app's token, you get one notification with the steps to replace it, and the panel says so. Before, only the sensor showed `ma_error`, and an expired session went unnoticed as well.
+- New: the panel shows the installed version directly below the status line. It comes from the running app itself, not from the store or a cached page, and reads "unknown" while the status is unavailable.
+- New: if Music Assistant works but the app's own browser is signed out, the status says so without raising an alarm.
 - Fix: "sign-in required" stays visible with its instructions until you have signed in. Before, the sensor text was replaced after the next check, and the state could change to `ma_error`.
 - Fix: a notification is repeated until Home Assistant has accepted it (for about two hours) and shown again after a Home Assistant restart. When it is settled it also disappears from phones with the Home Assistant app.
-- New: when Music Assistant no longer accepts the app's token, you get one notification with the steps to replace it, and the panel says so. Before, only the sensor showed `ma_error`, and an expired session went unnoticed as well.
+- Fix: a session that is newer in Music Assistant is no longer replaced without need. When the provider fails, or the cookies last sent are signed out, Music Assistant first loads the provider with its own stored session. The app sends its cookies only if that does not help.
+- Fix: a renewal that Music Assistant takes more than two minutes to check is no longer reported as failed.
+- Fix: if only the PO Token Generator or YouTube is unreachable, no cookies are sent and the message says so.
+- Fix: test mode no longer asks YouTube in the background.
+- Options, stored data and the sign-in are kept. Create the backup Home Assistant offers with the update: to go back to 0.4.3, restore this app from it (needs an internet connection).
+- Checked on an isolated Home Assistant (amd64) with synthetic accounts: update from 0.4.3 and rollback to 0.4.3.
 - DE: Ist das Music-Assistant-Token abgelaufen oder gelöscht, kommt einmalig eine Meldung mit Anleitung, und das Panel zeigt es an.
-- New: if Music Assistant works but the app's own browser is signed out, the status says so without raising an alarm.
+- DE: Direkt unter dem Statusbalken steht die tatsächlich laufende Version. Ist der Status nicht abrufbar, steht dort „unbekannt“ statt einer alten Nummer.
 - DE: „Neue Anmeldung nötig“ bleibt mit Anleitung stehen, bis die Anmeldung erledigt ist, übersteht einen Neustart von Home Assistant und verschwindet danach auch vom Handy.
 - DE: Lange Prüfungen gelten nicht mehr als Fehler, neuere Sitzungen in Music Assistant werden nicht mehr unnötig ersetzt, und der Testmodus fragt YouTube nicht mehr im Hintergrund.
+- DE: Einstellungen, Daten und Anmeldung bleiben erhalten. Beim Update am besten die angebotene Sicherung anlegen; damit lässt sich 0.4.3 wiederherstellen.
 
 ## 0.4.3
 - Fix: after an update the panel shows the new version without clearing the browser cache. Panel and noVNC files are revalidated on every use, and the panel address carries the version. Options, stored data and the sign-in are unchanged.
