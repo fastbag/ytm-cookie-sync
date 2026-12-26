@@ -23,6 +23,7 @@ A Home Assistant **app** (formerly "add-on") for everyone who uses [Music Assist
 - [Setup step by step](#setup-step-by-step)
 - [Daily operation](#daily-operation)
 - [When Google ends the session (re-login)](#when-google-ends-the-session-re-login)
+- [Update and rollback](#update-and-rollback)
 - [Options](#options)
 - [Sensor, notifications and automations](#sensor-notifications-and-automations)
 - [Security and privacy](#security-and-privacy)
@@ -114,6 +115,9 @@ Sooner or later Google may end the session (password change, security review, in
 4. The app detects the **new** cookies, finishes the sign-in by itself after ~45 s and hands them to Music Assistant. The notification disappears.
 
 Phone notifications contain **no link** on purpose: the iOS companion app did not reliably open app pages from notifications.
+
+## Update and rollback
+See [Update to 0.4.4, and the way back](docs/update-and-rollback.md) (English and German).
 
 ## Options
 | Option | Default | Meaning |
