@@ -294,16 +294,17 @@ test('lost status requests do not unlock a running action', async () => {
   assert.equal(p.posts.length, 1);
   p.data.down = false;
   await p.run('load()');
-  assert.match(p.step(5), /class="busy"/);
+  for (let i = 0; i < 260; i++) {                       // back in contact: the time limit is called off
+    await p.wait(0.5);
+    assert.match(p.step(5), /class="busy"/);
+  }
   p.op('error', 'login', 'login_failed');
   await p.run('load()');
   assert.match(p.step(5), /class="msg"/);
   assert.doesNotMatch(p.steps(), /class="busy"| disabled/);
-  await p.wait(130);                                    // the time limit was called off
-  assert.doesNotMatch(p.steps(), /Noch keine Antwort/);
 });
 
-test('an app that stays away unlocks after two minutes; its return clears the message', async () => {
+test('an app that stays away unlocks after two minutes; its return shows the result instead', async () => {
   const p = panel({steps:{po:'missing'}});
   await settle();
   p.data.reply = async () => ({ok:true, op:p.op('running', 'install_po')});
@@ -316,7 +317,11 @@ test('an app that stays away unlocks after two minutes; its return clears the me
   await p.wait(15);
   assert.doesNotMatch(p.steps(), /class="busy"| disabled/);
   assert.match(p.step(2), /Noch keine Antwort/);
-  p.data.down = false; p.data.setup.steps.po = 'ok'; p.op('done', 'install_po');
+  p.data.down = false; p.op('error', 'install_po', 'app_failed');
+  await p.run('load()');
+  assert.match(p.step(2), /class="msg"/);
+  assert.doesNotMatch(p.steps(), /Noch keine Antwort/);
+  p.data.setup.steps.po = 'ok'; p.op('done', 'install_po');
   await p.run('load()');
   assert.match(p.step(2), /^ok/);
   assert.doesNotMatch(p.steps(), /class="msg"/);
