@@ -167,6 +167,16 @@ test('a second window shows the running action and starts nothing', async () => 
   assert.equal(p.confirmations(), 0);
 });
 
+test('an action from another window is shown here too, even while typing', async () => {
+  const p = panel({steps:{email:'missing'}});
+  await settle();
+  p.run("typing = true; drafts.i_email = 'a@example'");
+  p.op('running', 'save_email');
+  await p.run('load()');
+  assert.match(p.step(4), /class="busy"/);
+  assert.equal(p.element('i_email').value, 'a@example');
+});
+
 test('an older answer that arrives late does not unlock', async () => {
   const p = panel({status:{op:{seq:9, action:'finish', state:'running', message:''}}});
   await settle();

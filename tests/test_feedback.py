@@ -70,6 +70,13 @@ class FeedbackTests(unittest.TestCase):
             self.assertTrue(self.svc.setup_action("save_email", {"email": base.EMAIL})["ok"])
         self.assertEqual(self.op()[1], "done")
 
+    def test_refused_start_does_not_keep_the_panel_waiting(self):
+        self.svc._prerequisites.return_value = False
+        for action, body in (("login", {}), ("finish", FINISH), ("save_email", {"email": base.EMAIL})):
+            self.assertFalse(self.svc.setup_action(action, body)["ok"])
+            self.assertEqual(self.op(), (action, "error", "prerequisites"))
+        self.assertTrue(self.svc.commands.empty())
+
     def test_slow_music_assistant_is_reported_as_unreachable(self):
         with patch.object(app, "MusicAssistant") as ma, patch.object(sv, "save_own_options") as save:
             ma.return_value.token = base.NEW_TOKEN
