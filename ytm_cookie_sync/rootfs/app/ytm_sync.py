@@ -58,6 +58,10 @@ PROFILE_DIR = "/data/chromium"
 VNC_PORT = 5900
 HTTP_PORT = 8099
 LOGIN_DISPLAY = ":99"
+# all the sign-in processes get to see
+LOGIN_ENV = ("PATH", "HOME", "LANG", "LC_ALL", "TZ",
+             "http_proxy", "https_proxy", "all_proxy", "no_proxy",
+             "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY")
 LOGIN_SIZE = (1280, 900)            # largest size of the sign-in window, and the one it opens with
 LOGIN_SIZE_MIN = (240, 240)
 INGRESS_PROXY_IP = "172.30.32.2"
@@ -466,6 +470,12 @@ def _as_chrome_user(cmd: list[str]) -> list[str]:
     return ["su-exec", "chrome"] + cmd if os.geteuid() == 0 and shutil.which("su-exec") else cmd
 
 
+def _login_env() -> dict[str, str]:
+    """Environment of the sign-in processes: they show web pages and must not see SUPERVISOR_TOKEN."""
+    env = {key: os.environ[key] for key in LOGIN_ENV if key in os.environ}
+    return {"PATH": os.defpath, **env, "DISPLAY": LOGIN_DISPLAY}
+
+
 def _remove_stale_locks() -> None:
     for name in ("SingletonLock", "SingletonSocket", "SingletonCookie"):
         try:
@@ -526,10 +536,10 @@ class Browser:
         chrome: subprocess.Popen | None = None
         try:
             _remove_stale_locks()
-            env = dict(os.environ, DISPLAY=LOGIN_DISPLAY)
+            env = _login_env()
             width, height = LOGIN_SIZE
             xvfb = subprocess.Popen(["Xvfb", LOGIN_DISPLAY, "-screen", "0", f"{width}x{height}x24", "-nolisten", "tcp"],
-                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env)
             started.append(xvfb)
             time.sleep(1.5)
             vnc = subprocess.Popen(["x11vnc", "-display", LOGIN_DISPLAY, "-localhost", "-rfbport", str(VNC_PORT),
