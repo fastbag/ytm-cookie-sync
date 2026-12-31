@@ -71,6 +71,7 @@ class FakeState(dict):
 class LoginLifecycleTests(unittest.TestCase):
     def setUp(self):
         self.processes = []
+        self.environments = {}
         self.spawn_fail = None
         for p in (patch.object(app, "user_agent", return_value="test-browser"),
                   patch.object(app, "_remove_stale_locks"),
@@ -89,6 +90,7 @@ class LoginLifecycleTests(unittest.TestCase):
     def spawn(self, args, **kwargs):
         if args[0] == self.spawn_fail:
             raise OSError("synthetic start failure")
+        self.environments[args[0]] = kwargs.get("env")
         proc = FakeProcess(args[0])
         self.processes.append(proc)
         return proc
@@ -217,6 +219,18 @@ class LoginLifecycleTests(unittest.TestCase):
         self.assertEqual(chrome.signals, [signal.SIGINT])
         self.assertFalse(self.browser.lock.locked())
         self.browser.stop_login()  # repeated cleanup must be harmless
+
+    def test_sign_in_processes_do_not_get_the_tokens(self):
+        secrets = {"SUPERVISOR_TOKEN": "synthetic-secret", "HASSIO_TOKEN": "synthetic-secret",
+                   "UNKNOWN_SETTING": "synthetic-secret"}
+        with patch.dict(app.os.environ, {**secrets, "PATH": "/synthetic/bin", "TZ": "Europe/Berlin", "no_proxy": "local", "all_proxy": "socks"}, clear=True):
+            self.browser.start_login()
+        self.assertEqual(set(self.environments), {"Xvfb", "x11vnc", "chromium"})
+        for name, env in self.environments.items():
+            with self.subTest(process=name):
+                self.assertEqual(env, {"PATH": "/synthetic/bin", "TZ": "Europe/Berlin", "no_proxy": "local",
+                                       "all_proxy": "socks", "DISPLAY": app.LOGIN_DISPLAY})
+        self.browser.stop_login()
 
     def test_partial_start_failure_reaps_helpers_and_unlocks(self):
         self.spawn_fail = "chromium"
