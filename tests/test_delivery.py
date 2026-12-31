@@ -196,6 +196,27 @@ class DecisionTests(unittest.TestCase):
         svc.ma.reload.assert_not_called()
         svc.ma.push_cookie.assert_called_once()
 
+    def test_several_providers_need_a_choice(self):
+        several = {**self.status(False), "count": 2}
+        for force in (False, True):
+            with self.subTest(force=force):
+                svc = self.service(several, self.status(False))
+                svc.check(force_refresh=force)
+                svc.ma.reload.assert_not_called()
+                svc.ma.push_cookie.assert_not_called()
+                svc.browser.export_cookies.assert_not_called()
+                self.assertEqual((svc.state["status"], svc.state["provider_state"]), ("error", "not selected"))
+                self.assertIn("ma_instance_id", svc.state["message"])
+                self.assertIsNone(svc.state["provider_instance"])
+
+    def test_the_chosen_provider_is_looked_after(self):
+        # With an instance configured, ytmusic_status reports that one alone.
+        svc = self.service({**self.status(False), "count": 1}, self.status(False))
+        svc.opt["ma_instance_id"] = INSTANCE
+        svc.check()
+        svc.ma.ytmusic_status.assert_any_call(INSTANCE)
+        svc.ma.push_cookie.assert_called_once_with("C=own", "", INSTANCE)
+
     def test_test_mode_changes_nothing_and_asks_nobody(self):
         svc = self.service(self.status(True), self.status(True), dry_run=True, sent_is_signed_in=False)
         svc.check()

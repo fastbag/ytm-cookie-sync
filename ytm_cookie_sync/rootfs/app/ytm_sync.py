@@ -1290,6 +1290,12 @@ class Service:
             else:
                 self.set_status("no_provider", self.t("no_provider"))
             return
+        if st.get("count", 1) > 1 and not self.opt.get("ma_instance_id"):
+            # each has an account of its own, so the first one may not be the one we are signed in for
+            self.state["provider_instance"] = None
+            self.state["provider_state"] = "not selected"
+            self.set_status("error", self.t("provider_ambiguous"))
+            return
         inst = st["instance_id"]
         self.state["provider_instance"] = inst
         healthy = self._healthy(st)

@@ -18,6 +18,8 @@ TEXTS: dict[str, dict[str, str]] = {
         "wizard_provider": "Select an enabled, unambiguous provider in Configuration before activation.",
         "wizard_save": "Provider updated, but live mode could not be saved; test mode remains enabled.",
         "provider_disabled": "The YouTube Music provider is disabled in Music Assistant – no action",
+        "provider_ambiguous": "Music Assistant has several YouTube Music providers. Enter the one to look after as "
+                              "ma_instance_id in the Configuration tab of this app, save and restart the app.",
         "refreshing": "Renewal in progress ({reason})",
         "next_attempt": "{reason} – next renewal attempt in {wait} min",
         "login_required": "The Google session in the app browser is no longer signed in{hint}. "
@@ -60,6 +62,9 @@ TEXTS: dict[str, dict[str, str]] = {
         "wizard_provider": "Vor der Aktivierung einen eindeutigen, aktivierten Provider in der Konfiguration auswählen.",
         "wizard_save": "Provider aktualisiert, aber der Live-Modus konnte nicht gespeichert werden; Testmodus bleibt aktiv.",
         "provider_disabled": "Der YouTube-Music-Provider ist in Music Assistant deaktiviert – keine Aktion",
+        "provider_ambiguous": "In Music Assistant gibt es mehrere YouTube-Music-Provider. Den gewünschten im Reiter "
+                              "„Konfiguration“ dieser App bei ma_instance_id eintragen, speichern und die App neu "
+                              "starten.",
         "refreshing": "Erneuerung läuft ({reason})",
         "next_attempt": "{reason} – nächster Erneuerungsversuch in {wait} min",
         "login_required": "Die Google-Sitzung im App-Browser ist nicht mehr angemeldet{hint}. "
