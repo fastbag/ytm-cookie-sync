@@ -28,8 +28,8 @@ def event(step, flow_id=FLOW):
 class FakeServer:
     """Answers like Music Assistant: ``script`` maps a command to messages around its answer."""
 
-    def __init__(self, submit, *, before=(), after=(), refuse=(), code=23):
-        self.refuse, self.code = refuse, code
+    def __init__(self, submit, *, before=(), after=(), refuse=(), code=23, form=FORM):
+        self.refuse, self.code, self.form, self.values = refuse, code, form, None
         self.submit, self.before, self.after = submit, list(before), list(after)
         self.commands, self.open = [], 0
 
@@ -50,8 +50,11 @@ class FakeServer:
                 if command == "config/flows/get":  # a finished flow is unknown
                     queue.append({**answer, "error_code": 999, "details": "unknown flow"})
                     return
-                result = {"config/providers/reconfigure": FORM, "config/flows/submit": server.submit}
+                result = {"config/providers/reconfigure": server.form, "config/providers/setup": server.form,
+                          "config/flows/submit": server.submit}
                 around = command == "config/flows/submit"
+                if around:
+                    server.values = msg["args"]["values"]
                 queue.extend(server.before if around else [])
                 queue.append({**answer, "result": result.get(command)})
                 queue.extend(server.after if around else [])
@@ -97,6 +100,20 @@ class DeliveryTests(unittest.TestCase):
     def test_no_result_is_no_success(self):
         for end in ([], [event(FINISH, "another-flow")], [TimeoutError()]):
             self.assertIsInstance(self.push(PROGRESS, after=end), app.MAError)
+
+    def test_only_a_stored_brand_account_id_is_kept(self):
+        brand = "123456789012345678901"
+        empty = {**FORM, "entries": [{"key": "username", "type": "string"}, {"key": "cookie", "type": "secure_string"}]}
+        new = "own@example.invalid"
+        other = "987654321098765432109"
+        for stored, instance, sent, option in ((brand, INSTANCE, other, other), (brand, INSTANCE, brand, new), ("old@example.invalid", INSTANCE, new, new),
+                                       (None, INSTANCE, new, new), (brand, None, new, new), (None, None, new, new)):
+            form = empty if stored is None else {**FORM, "entries": [{**FORM["entries"][0], "value": stored}]}
+            server = FakeServer(FINISH, form=form)
+            with self.subTest(stored=stored, instance=instance), patch.object(app, "WSClient", server.connect):
+                ma = app.MusicAssistant("http://127.0.0.1:1", "synthetic")
+                self.assertTrue(ma.push_cookie("C=1", option, instance)[0])
+                self.assertEqual(server.values, {"username": sent, "cookie": "C=1"})
 
     def test_refusals_are_told_apart_and_leave_nothing_open(self):
         self.assertIn("rejected the token", str(self.push(FINISH, refuse=("auth",))))
