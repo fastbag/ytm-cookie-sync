@@ -7,7 +7,7 @@ configuration:
     description: Long-lived access token of a Music Assistant ADMIN user. Easiest way – enter it in the panel YTM Login (setup wizard).
   yt_username:
     name: YouTube account
-    description: E-mail address of the Google account (pre-filled on the sign-in page; also sent to Music Assistant as username).
+    description: E-mail address of the Google account (pre-filled on the sign-in page; also sent to Music Assistant as username; a stored brand account ID is kept).
   language:
     name: Language
     description: Language of status messages and notifications (auto = Home Assistant language).

@@ -276,6 +276,10 @@ class MAError(Exception):
     pass
 
 
+def _is_brand_id(username: str) -> bool:
+    return len(username) == 21 and username.isdigit()
+
+
 class MusicAssistant:
     def __init__(self, url: str, token: str) -> None:
         u = urllib.parse.urlparse(url)
@@ -419,7 +423,10 @@ class MusicAssistant:
             return False, "Unexpected Music Assistant setup flow step"
         values = self._form_values(step)
         values["cookie"] = cookie
-        if username:
+        # a stored brand account ID (21 digits) is only replaced by another ID, never by an e-mail address
+        stored = str(values.get("username") or "")
+        keep = instance_id and _is_brand_id(stored) and not _is_brand_id(username)
+        if username and not keep:
             values["username"] = username
         if not values.get("username"):
             self._abort(step)

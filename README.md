@@ -126,7 +126,7 @@ See [Update to 0.4.5, and the way back](docs/update-and-rollback.md) (English an
 |---|---|---|
 | `ma_url` | `http://d5369777-music-assistant:8095` | Internal Music Assistant address (works with the official MA app) |
 | `ma_token` | – | Long-lived token of a Music Assistant **admin** user |
-| `yt_username` | – | Google e-mail (pre-filled at sign-in, sent to MA as username) |
+| `yt_username` | – | Google e-mail (pre-filled at sign-in, sent to MA as username; a stored brand account ID is only replaced by another ID. To leave a brand account, remove the provider in MA and add it again) |
 | `language` | `auto` | Home Assistant language, or explicitly `en` / `de` |
 | `notify_service` | – | Optional notify service for phone notifications |
 | `check_interval_minutes` | 30 | Provider status check (local, no Google requests) |

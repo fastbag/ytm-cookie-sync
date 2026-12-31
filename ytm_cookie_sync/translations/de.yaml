@@ -7,7 +7,7 @@ configuration:
     description: Langzeit-Zugriffstoken eines Music-Assistant-ADMIN-Benutzers. Am einfachsten im Panel „YTM Login“ (Einrichtungsassistent) eintragen.
   yt_username:
     name: YouTube-Konto
-    description: E-Mail-Adresse des Google-Kontos (wird auf der Anmeldeseite vorausgefüllt und als Benutzername an Music Assistant übergeben).
+    description: E-Mail-Adresse des Google-Kontos (wird auf der Anmeldeseite vorausgefüllt und als Benutzername an Music Assistant übergeben; eine gespeicherte Brand-Account-ID bleibt erhalten).
   language:
     name: Sprache
     description: Sprache der Statusmeldungen und Benachrichtigungen (auto = Sprache von Home Assistant).
